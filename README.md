@@ -82,11 +82,25 @@ a jego adres zwraca 404 – dokładnie jak w instrukcji (pkt 1.4).
 | Blok „Własny HTML”          | pole treści + `sanitizer.py` (biała lista)       |
 | Wygląd → Nawigacja          | `/panel/nawigacja`, tabela `menu_items`          |
 | Automatyczna Lista stron    | przycisk „Utwórz ręczne menu z opublikowanych stron” |
+| Trzy kropki (przenieś / usuń) | przyciski ↑ ↓ i „⋮ Usuń” przy każdej pozycji   |
+| Poprawa adresu docelowego   | „Edytuj” przy pozycji menu – bez usuwania jej    |
 | Ustawienia → Ogólne         | `/panel/ustawienia/ogolne` (nazwa, język, strefa)|
 | Ustawienia → Czytanie       | `/panel/ustawienia/czytanie` (statyczna strona główna, „Strona z wpisami” puste) |
 | Użytkownicy i role          | `/panel/uzytkownicy`, tabela `users`             |
 | Export → Download as .zip   | `/panel/eksport` → ZIP z kodem, bazą i `manifest.json` |
 | Import zip                  | rozpakuj i uruchom `run.py` (albo `data/seed.py --force`) |
+
+### Menu nawigacyjne
+
+Panel → Nawigacja pokazuje przy każdej pozycji kolumnę **„Prowadzi do”** – jest to
+tytuł strony, którą adres faktycznie otwiera (nie napis z menu). Dzięki temu od razu
+widać przypadek z instrukcji 3.5: „gdy napis jest dobry, ale otwiera Kontakt”.
+Przycisk **Edytuj** poprawia napis i adres docelowy bez usuwania pozycji, a strzałki
+↑ ↓ zmieniają kolejność. Usunięcie pozycji menu nie usuwa strony.
+
+Jeżeli adres nie prowadzi do żadnej opublikowanej strony, pozycja dostaje ostrzeżenie
+„nie prowadzi do opublikowanej strony”, a kontrola wymagań przestaje zaliczać punkt
+za menu.
 
 ### Role
 
