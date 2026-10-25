@@ -49,7 +49,7 @@ data/db.py              schemat i odczyty SQLite
 data/seed.py            dane początkowe przepisane z tabeli w instrukcji
 templates/              strona publiczna + panel
 static/style.css        wygląd witryny
-tests/test_lab01.py     65 testów regresyjnych (stdlib unittest)
+tests/test_lab01.py     71 testów regresyjnych (stdlib unittest)
 instance/               baza SQLite (poza Git)
 dist/                   pobrane kopie ZIP (poza Git)
 ```
@@ -148,7 +148,7 @@ nazwy i gotowe widoki, ale zrzutów za Ciebie nie zrobi.
 
 ## Testy
 
-65 testów regresyjnych na `unittest` z biblioteki standardowej – bez dodatkowych
+71 testów regresyjnych na `unittest` z biblioteki standardowej – bez dodatkowych
 zależności (`requirements.txt` nadal zawiera tylko Flask).
 
 ```bash
@@ -170,6 +170,7 @@ nadpisują `instance/lab01.sqlite3` ani bieżącej treści witryny. Pokrywają:
 | Sanityzator | `script`/`style`/`svg` usuwane z treścią, hrefy `javascript:`, atrybuty `on*`, komentarze, struktura `details` zachowana |
 | Eksport ZIP | nazwa, zawartość, `manifest.json`, brak haszy haseł, brak `.venv`/`.git`/`dist`/`__pycache__` |
 | Pliki oddania | nazwy ZIP i PNG dla wariantu jedno i dwa nazwiska |
+| Spójność nazw | ZIP, `manifest.json`, `/panel/kontrola` i `/panel/zrzuty` podają **te same** nazwy plików; ostrzeżenie, gdy nazwisko to wciąż wypełniacz |
 
 Warto je uruchomić przed oddaniem pracy i po każdej zmianie na LAB02/LAB03.
 

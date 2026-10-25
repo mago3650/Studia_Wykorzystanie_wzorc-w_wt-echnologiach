@@ -656,6 +656,92 @@ class TestNazwyPlikowOddania(unittest.TestCase):
         self.assertEqual(png[1], "LAB01_Kowalska_02.png")
 
 
+class TestSpojnoscNazwPlikow(BazaTestu):
+    """ZIP i PNG musza brac nazwiska z tego samego zrodla.
+
+    Regresja: nazwa ZIP brala sie z ustawien witryny, a nazwy PNG zawsze
+    z config.NAZWISKA - po zmianie autorow w panelu para dostawalaby
+    "LAB01_Kowalska-Nowak.zip" przy jednoczesnej podpowiedzi, ze zrzuty
+    maja sie nazywac "LAB01_Nazwisko_01.png".
+    """
+
+    def ustaw_autorow(self, submitter):
+        self.client.post("/panel/ustawienia/ogolne", data={
+            "site_title": config.NAZWA_WITRYNY, "language": "pl_PL",
+            "timezone": "Europe/Warsaw", "submitter": submitter})
+
+    def nazwa_zip_z_eksportu(self):
+        r = self.client.get("/panel/eksport")
+        self.assertEqual(r.status_code, 200)
+        nazwa = r.headers["Content-Disposition"].split("filename=")[-1].strip('"')
+        manifest = json.loads(zipfile.ZipFile(io.BytesIO(r.data)).read("manifest.json"))
+        return nazwa, manifest
+
+    def sprawdz_spojnosc(self, submitter, oczekiwany_czlon):
+        self.ustaw_autorow(submitter)
+        nazwa, manifest = self.nazwa_zip_z_eksportu()
+        kontrola = self.client.get("/panel/kontrola?format=json").get_json()
+        widok = self.client.get("/panel/zrzuty").get_data(as_text=True)
+
+        oczekiwany_zip = f"LAB01_{oczekiwany_czlon}.zip"
+        oczekiwane_png = [f"LAB01_{oczekiwany_czlon}_01.png",
+                          f"LAB01_{oczekiwany_czlon}_02.png"]
+
+        self.assertEqual(nazwa, oczekiwany_zip)
+        self.assertEqual(manifest["nazwa_pliku"], oczekiwany_zip)
+        self.assertEqual(kontrola["plik_zip"], oczekiwany_zip)
+        self.assertEqual(manifest["oczekiwane_pliki"][:2], oczekiwane_png)
+        self.assertEqual(kontrola["pliki_png"], oczekiwane_png)
+        for png in oczekiwane_png:
+            self.assertIn(png, widok, f"{png} brak w widoku /panel/zrzuty")
+        return kontrola
+
+    def test_placeholder(self):
+        k = self.sprawdz_spojnosc("Nazwisko", "Nazwisko")
+        self.assertEqual(k["nazwiska"], ["Nazwisko"])
+        self.assertIn("Nazwisko nie jest jeszcze uzupełnione",
+                      self.client.get("/panel/zrzuty").get_data(as_text=True))
+
+    def test_jedno_nazwisko(self):
+        k = self.sprawdz_spojnosc("Kowalska", "Kowalska")
+        self.assertEqual(k["nazwiska"], ["Kowalska"])
+        self.assertNotIn("Nazwisko nie jest jeszcze uzupełnione",
+                         self.client.get("/panel/zrzuty").get_data(as_text=True))
+        self.assertIn("Autorzy:", self.client.get("/panel/zrzuty").get_data(as_text=True))
+
+    def test_para(self):
+        """Instrukcja 5.4: w parze nazwy plikow zawieraja oba nazwiska."""
+        k = self.sprawdz_spojnosc("Kowalska-Nowak", "Kowalska-Nowak")
+        self.assertEqual(k["nazwiska"], ["Kowalska", "Nowak"])
+
+    def test_autorzy_w_szkicu_planu_po_zmianie(self):
+        """Szkic planu powstaje przy seedzie - nazwiska zmienia sie w config/panelu."""
+        self.ustaw_autorow("Kowalska-Nowak")
+        conn = db.connect_direct()
+        try:
+            plan = db.page_by_slug(conn, "plan-projektu-lab01")
+        finally:
+            conn.close()
+        self.assertIn("Autorzy:", plan["content"])
+
+    def test_nazwiska_z_pustym_ustawieniem_biora_sie_z_config(self):
+        """Gdy ustawienie submitter jest puste, obowiazuje config.NAZWISKA."""
+        conn = db.connect_direct()
+        try:
+            conn.execute("UPDATE settings SET value = '' WHERE key = 'submitter'")
+            conn.commit()
+            self.assertEqual(application.nazwiska_autorow(conn),
+                             tuple(n for n in config.NAZWISKA if str(n).strip()))
+            self.assertEqual(application.nazwa_zip(conn),
+                             config.nazwa_pliku_zip(config.NAZWISKA))
+        finally:
+            conn.close()
+
+    def test_nazwiska_bez_polaczenia_z_baza(self):
+        self.assertEqual(application.nazwiska_autorow(None),
+                         tuple(n for n in config.NAZWISKA if str(n).strip()))
+
+
 def tearDownModule():
     shutil.rmtree(_TMP, ignore_errors=True)
 

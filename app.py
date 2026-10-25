@@ -125,6 +125,34 @@ def is_admin():
     return bool(user and user["role"] in ROLE_ADMIN_ONLY)
 
 
+# --------------------------------------------------------------------------
+# Nazwy plikow oddania (ZIP i PNG)
+# --------------------------------------------------------------------------
+# Nazwiska biora sie z ustawien witryny (Panel -> Ustawienia -> Ogolne), a nie
+# wylacznie z config.py, zeby para mogla je zmienic bez edycji kodu. Wszystkie
+# miejsca, ktore pokazuja albo tworza nazwy plikow, korzystaja z tych samych
+# dwoch funkcji - inaczej ZIP i PNG rozjezdzalyby sie (ZIP mial nazwiska z bazy,
+# a PNG zawsze z config).
+
+def nazwiska_autorow(conn=None):
+    """Zwraca krotke nazwisk: z ustawien witryny, a awaryjnie z config.py."""
+    if conn is not None:
+        submitter = (db.get_setting(conn, "submitter") or "").strip()
+        if submitter:
+            return tuple(cz.strip() for cz in submitter.split("-") if cz.strip())
+    return tuple(n for n in config.NAZWISKA if str(n).strip())
+
+
+def nazwa_zip(conn=None):
+    """LAB01_Nazwisko.zip albo LAB01_Nazwisko1-Nazwisko2.zip w pracy w parze."""
+    return config.nazwa_pliku_zip(nazwiska_autorow(conn))
+
+
+def nazwy_png(conn=None):
+    """(LAB01_Nazwisko_01.png, _02.png, _03.png) - trzeci kadr jest opcjonalny."""
+    return config.nazwy_plikow_png(nazwiska_autorow(conn))
+
+
 app.jinja_env.tests["editor"] = lambda _: is_editor()
 app.jinja_env.globals.update(is_editor=is_editor, is_admin=is_admin)
 
@@ -285,8 +313,7 @@ def sprawdz_wymagania(conn):
          "ustawienie konta ćwiczeniowego"),
         ("Pełny ZIP i czytelne obrazy PNG (2 pkt)",
          True,
-         f"ZIP: {config.nazwa_pliku_zip()}; PNG: "
-         + ", ".join(config.nazwy_plikow_png()[:2])),
+         f"ZIP: {nazwa_zip(conn)}; PNG: " + ", ".join(nazwy_png(conn)[:2])),
     ]
     return [{"opis": opis, "ok": bool(ok), "szczegoly": detale} for opis, ok, detale in checks]
 
@@ -300,8 +327,9 @@ def panel_kontrola():
         return jsonify({
             "wyniki": wyniki,
             "zaliczone": all(w["ok"] for w in wyniki),
-            "plik_zip": config.nazwa_pliku_zip(),
-            "pliki_png": list(config.nazwy_plikow_png()[:2]),
+            "plik_zip": nazwa_zip(conn),
+            "pliki_png": list(nazwy_png(conn)[:2]),
+            "nazwiska": list(nazwiska_autorow(conn)),
         })
     return render_template("panel/kontrola.html", aktywna="kontrola", wyniki=wyniki)
 
@@ -813,9 +841,7 @@ def panel_export():
     """Pelna kopia projektu (odpowiednik Export / Download as .zip)."""
     conn = db.get_db()
     conn.commit()
-    nazwa = config.nazwa_pliku_zip(
-        tuple((db.get_setting(conn, "submitter") or "-".join(config.NAZWISKA)).split("-"))
-    )
+    nazwa = nazwa_zip(conn)
     manifest = {
         "projekt": "LAB01 Witryna i nawigacja",
         "wygenerowano": now(),
@@ -830,14 +856,14 @@ def panel_export():
             for r in conn.execute("SELECT * FROM users ORDER BY id")
         ],
         "kontrola_wymagan": sprawdz_wymagania(conn),
-        "oczekiwane_pliki": list(config.nazwy_plikow_png()),
+        "oczekiwane_pliki": list(nazwy_png(conn)),
     }
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for sciezka in iteruj_pliki_projektu():
             zf.write(sciezka, os.path.relpath(sciezka, config.BASE_DIR))
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-        zf.writestr("JAK_ODTWORZYC.txt", instrukcja_odtworzenia(nazwa))
+        zf.writestr("JAK_ODTWORZYC.txt", instrukcja_odtworzenia(nazwa, conn))
     buf.seek(0)
     os.makedirs(config.DIST_DIR, exist_ok=True)
     with open(os.path.join(config.DIST_DIR, nazwa), "wb") as fh:
@@ -860,8 +886,8 @@ def iteruj_pliki_projektu():
             yield os.path.join(root, name)
 
 
-def instrukcja_odtworzenia(nazwa):
-    png1, png2, _png3 = config.nazwy_plikow_png()
+def instrukcja_odtworzenia(nazwa, conn=None):
+    png1, png2, _png3 = nazwy_png(conn)
     return f"""LAB01 - Witryna i nawigacja (Flask)
 Kopia: {nazwa}
 
@@ -888,12 +914,15 @@ tej kopii ZIP.
 @app.route("/panel/zrzuty")
 @login_required()
 def panel_screenshots():
-    png1, png2, png3 = config.nazwy_plikow_png()
+    conn = db.get_db()
+    png1, png2, png3 = nazwy_png(conn)
     return render_template(
         "panel/zrzuty.html",
         aktywna="zrzuty",
         png1=png1, png2=png2, png3=png3,
-        nazwa_zip=config.nazwa_pliku_zip(),
+        nazwa_zip=nazwa_zip(conn),
+        nazwiska=nazwiska_autorow(conn),
+        z_config=(db.get_setting(conn, "submitter") or "").strip() == "",
     )
 
 
