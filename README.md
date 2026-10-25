@@ -49,6 +49,7 @@ data/db.py              schemat i odczyty SQLite
 data/seed.py            dane początkowe przepisane z tabeli w instrukcji
 templates/              strona publiczna + panel
 static/style.css        wygląd witryny
+tests/test_lab01.py     65 testów regresyjnych (stdlib unittest)
 instance/               baza SQLite (poza Git)
 dist/                   pobrane kopie ZIP (poza Git)
 ```
@@ -142,6 +143,35 @@ i przekierowaniem – na LAB03 konta zostaną użyte w krótkim obiegu publikacj
 
 Punkty za PNG zależą od tego, czy obrazy faktycznie wykonasz – aplikacja podpowiada
 nazwy i gotowe widoki, ale zrzutów za Ciebie nie zrobi.
+
+---
+
+## Testy
+
+65 testów regresyjnych na `unittest` z biblioteki standardowej – bez dodatkowych
+zależności (`requirements.txt` nadal zawiera tylko Flask).
+
+```bash
+.venv/bin/python -m unittest discover -s tests -t .
+```
+
+Testy pracują na **własnej, izolowanej bazie** w katalogu tymczasowym, więc nie
+nadpisują `instance/lab01.sqlite3` ani bieżącej treści witryny. Pokrywają:
+
+| Obszar | Przykładowe sprawdzenia |
+| --- | --- |
+| Witryna publiczna | 4 strony po 200, szkic planu = 404, każdy link z menu działa, treść zgodna z tabelą instrukcji, nazwa witryny z polskimi znakami |
+| Rubryka oceniania | wszystkie kryteria zaliczone; zepsuty adres menu od razu przestaje być zaliczany |
+| Role | redaktor ma treść, nie ma ustawień i użytkowników; panel redaktora ukrywa sekcje admina; anonim → logowanie; złe hasło odrzucone |
+| Ustawienia | statyczna strona główna, jej zmiana, nazwa/język/strefa |
+| Strony | duplikat sluga odrzucony, sanityzacja treści, ochrona strony głównej, usunięcie strony razem z pozycją menu |
+| Warsztaty | dodawanie, walidacja braków (data/godzina/miejsce), blok HTML bez `details` odrzucony, wieczorny termin własnego warsztatu |
+| Menu | poprawa adresu bez usuwania, ostrzeżenie gdy adres prowadzi donikąd, normalizacja adresu, przenoszenie, formularz edycji poza tabelą |
+| Sanityzator | `script`/`style`/`svg` usuwane z treścią, hrefy `javascript:`, atrybuty `on*`, komentarze, struktura `details` zachowana |
+| Eksport ZIP | nazwa, zawartość, `manifest.json`, brak haszy haseł, brak `.venv`/`.git`/`dist`/`__pycache__` |
+| Pliki oddania | nazwy ZIP i PNG dla wariantu jedno i dwa nazwiska |
+
+Warto je uruchomić przed oddaniem pracy i po każdej zmianie na LAB02/LAB03.
 
 ---
 
