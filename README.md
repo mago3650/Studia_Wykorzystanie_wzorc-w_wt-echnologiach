@@ -1,1 +1,143 @@
-# Studia_Wykorzystanie_wzorc-w_wt-echnologiach
+# LAB01 – Witryna i nawigacja (Klub Praktycznych Umiejętności)
+
+Realizacja zadania **LAB01** (prowadzący: Krzysztof Wołk, 15 punktów) w technologii
+**Flask + SQLite** zamiast WordPress Playground. Witryna ma cztery opublikowane strony,
+ręczne menu, dwa kompletne warsztaty z rozwijanymi sekcjami `details / summary / p`,
+szkic planu projektu oraz konto redaktora z właściwą rolą.
+
+Projekt jest rozwijany na kolejnych zajęciach (LAB02, LAB03), dlatego treść trzymana
+jest w bazie, a nie na sztywno w szablonach.
+
+---
+
+## Uruchomienie
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python run.py
+```
+
+Witryna: <http://127.0.0.1:5000/> · Panel: <http://127.0.0.1:5000/panel>
+
+Baza `instance/lab01.sqlite3` tworzy się i wypełnia **automatycznie** przy pierwszym
+uruchomieniu – odpowiednik tego, jak Playground sam przygotowuje PHP i bazę SQLite.
+
+> Przed oddaniem pracy wpisz własne nazwisko(a) w `config.py` → `NAZWISKA`.
+> Wpływa to na autorów w szkicu planu oraz na nazwy plików ZIP i PNG.
+
+### Konta ćwiczeniowe
+
+| Rola          | Login               | Hasło              |
+| ------------- | ------------------- | ------------------ |
+| Administrator | `administrator_kpu` | `Kpu#Admin2026!`   |
+| Redaktor      | `redaktor_kpu`      | `Kpu#Redaktor2026!`|
+
+Hasła są wyłącznie ćwiczeniowe, dla fikcyjnych kont. Zapisz je we własnej notatce
+i **nie używaj w innych usługach**. Wysyłanie e-mail jest w witrynie wyłączone.
+
+---
+
+## Co jest w środku
+
+```
+app.py                  trasy witryny i panelu, role, kontrola wymagań, eksport ZIP
+config.py               NAZWISKA (uzupełnij!), nazwy plików ZIP/PNG, konta, strefa
+sanitizer.py            biała lista znaczników – odpowiednik bloku „Własny HTML”
+run.py                  punkt startowy
+data/db.py              schemat i odczyty SQLite
+data/seed.py            dane początkowe przepisane z tabeli w instrukcji
+templates/              strona publiczna + panel
+static/style.css        wygląd witryny
+instance/               baza SQLite (poza Git)
+dist/                   pobrane kopie ZIP (poza Git)
+```
+
+## Adresy
+
+| Adres                    | Treść                                        |
+| ------------------------ | -------------------------------------------- |
+| `/`                      | Strona główna (statyczna)                    |
+| `/warsztaty`             | Dwa warsztaty z sekcjami rozwijanymi         |
+| `/warsztaty?rozwiniety=1`| To samo z rozwiniętymi odpowiedziami – **do zrzutu PNG nr 2** |
+| `/strona/o-klubie`       | O klubie                                     |
+| `/strona/kontakt`        | Kontakt                                      |
+| `/panel`                 | Pulpit z automatyczną kontrolą wymagań       |
+| `/panel/kontrola`        | Rubryka „Co jest oceniane” – stan na żywo    |
+| `/panel/zrzuty`          | Instrukcja PNG + przycisk pobrania ZIP       |
+| `/panel/eksport`         | Pełna kopia `LAB01_Nazwisko.zip`             |
+
+Szkic **„Plan projektu LAB01”** jest zapisany, ale nieopublikowany: nie ma go w menu,
+a jego adres zwraca 404 – dokładnie jak w instrukcji (pkt 1.4).
+
+---
+
+## Przełożenie pojęć WordPress → Flask
+
+| WordPress (Playground)      | W tym projekcie                                  |
+| --------------------------- | ------------------------------------------------ |
+| Motyw blokowy Twenty Twenty-Five | `templates/base.html` + `static/style.css` |
+| Strony / Dodaj stronę       | `/panel/strony`, tabela `pages`                  |
+| Zapisz szkic / Opublikuj    | kolumna `pages.status` = `draft` / `publish`     |
+| Blok „Własny HTML”          | pole treści + `sanitizer.py` (biała lista)       |
+| Wygląd → Nawigacja          | `/panel/nawigacja`, tabela `menu_items`          |
+| Automatyczna Lista stron    | przycisk „Utwórz ręczne menu z opublikowanych stron” |
+| Ustawienia → Ogólne         | `/panel/ustawienia/ogolne` (nazwa, język, strefa)|
+| Ustawienia → Czytanie       | `/panel/ustawienia/czytanie` (statyczna strona główna, „Strona z wpisami” puste) |
+| Użytkownicy i role          | `/panel/uzytkownicy`, tabela `users`             |
+| Export → Download as .zip   | `/panel/eksport` → ZIP z kodem, bazą i `manifest.json` |
+| Import zip                  | rozpakuj i uruchom `run.py` (albo `data/seed.py --force`) |
+
+### Role
+
+**Redaktor** publikuje i poprawia treść: Strony, Warsztaty, Nawigacja, eksport.
+**Administrator** dodatkowo: Ustawienia witryny i Użytkownicy. Panel redaktora nie
+pokazuje nawet odnośników do tych sekcji, a wejście adresem kończy się komunikatem
+i przekierowaniem – na LAB03 konta zostaną użyte w krótkim obiegu publikacji.
+
+---
+
+## Oddanie pracy (sekcja 5 instrukcji)
+
+1. **Zrzuty ekranu** – skrót `Windows`+`Shift`+`S`:
+   - `LAB01_Nazwisko_01.png` – Strona główna (`/`) z widocznym menu i tekstem
+     „Zobacz warsztaty”,
+   - `LAB01_Nazwisko_02.png` – `/warsztaty?rozwiniety=1`, czyli dwa warsztaty
+     z datą, godziną, miejscem, opisem i **rozwiniętymi** odpowiedziami,
+   - opcjonalnie `LAB01_Nazwisko_03.png`, gdy drugi widok nie mieści się czytelnie.
+2. **Pełna kopia** – Panel → Zrzuty i ZIP → pobierz `LAB01_Nazwisko.zip`.
+   Eksport treści (XML) nie zastępuje tej kopii.
+3. **Sprawdzenie** – Panel → Kontrola wymagań: wszystkie pozycje na zielono.
+4. **Teams** – Zadania → LAB01 → dołącz ZIP i PNG → sprawdź podgląd → **Oddaj**.
+   Kopię zachowaj na LAB02. W parze nazwy plików mogą zawierać oba nazwiska
+   (`LAB01_Kowalska-Nowak.zip`) – ustaw to w `config.py` albo w Panel → Ustawienia.
+
+## Rubryka oceniania – stan automatyczny
+
+`/panel/kontrola` sprawdza na żywo wszystkie 15 punktów:
+
+| Kryterium | Pkt |
+| --- | --- |
+| Krótki plan z własnym odbiorcą i sprawdzalnym kryterium | 2 |
+| Cztery opublikowane strony i poprawna strona początkowa | 3 |
+| Menu i działający odnośnik do warsztatów | 3 |
+| Dwa kompletne warsztaty oraz dopasowane sekcje HTML | 4 |
+| Konto redaktora z właściwą rolą | 1 |
+| Pełny ZIP i czytelne obrazy PNG | 2 |
+| **Razem** | **15** |
+
+Punkty za PNG zależą od tego, czy obrazy faktycznie wykonasz – aplikacja podpowiada
+nazwy i gotowe widoki, ale zrzutów za Ciebie nie zrobi.
+
+---
+
+## Treść stron (z tabeli w instrukcji)
+
+Witryna jest projektem edukacyjnym, **wszystkie wydarzenia i dane kontaktowe są
+fikcyjne**. Adres `klub@example.com` nie przyjmuje wiadomości. Tytuł warsztatu
+„Pierwszy plakat w edytorze graficznym” opisuje ofertę witryny i nie oznacza zadania
+wykonania plakatu na tych zajęciach.
+
+Drugi warsztat (**„Plan tygodnia w kalendarzu internetowym”**, 25 listopada 2026,
+godzina 18.30, sala 7) jest własny i wynika z planu: odbiorca dojeżdża na uczelnię
+i może przyjść dopiero wieczorem, więc termin nie przypada rano.

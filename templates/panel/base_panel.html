@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block bodyclass %}panel{% endblock %}
+{% block title %}Panel · {{ site_title }}{% endblock %}
+
+{% block content %}
+<div class="panel-grid">
+  <aside class="panel-nav">
+    <a href="{{ url_for('panel') }}" class="{{ 'aktywna' if aktywna == 'panel' }}">Pulpit</a>
+    <a href="{{ url_for('panel_pages') }}" class="{{ 'aktywna' if aktywna == 'strony' }}">Strony</a>
+    <a href="{{ url_for('panel_workshops') }}" class="{{ 'aktywna' if aktywna == 'warsztaty' }}">Warsztaty</a>
+    <a href="{{ url_for('panel_menu') }}" class="{{ 'aktywna' if aktywna == 'nawigacja' }}">Nawigacja (menu)</a>
+    {% if is_admin() %}
+    <a href="{{ url_for('panel_general') }}" class="{{ 'aktywna' if aktywna == 'ustawienia' }}">Ustawienia</a>
+    <a href="{{ url_for('panel_users') }}" class="{{ 'aktywna' if aktywna == 'uzytkownicy' }}">Użytkownicy</a>
+    {% endif %}
+    <a href="{{ url_for('panel_kontrola') }}" class="{{ 'aktywna' if aktywna == 'kontrola' }}">Kontrola wymagań</a>
+    <a href="{{ url_for('panel_screenshots') }}" class="{{ 'aktywna' if aktywna == 'zrzuty' }}">Zrzuty i ZIP</a>
+    <hr style="border:0;border-top:1px solid var(--linia);margin:10px 0">
+    <a href="{{ url_for('front_page') }}">← Zobacz witrynę</a>
+    <form method="post" action="{{ url_for('panel_logout') }}">
+      <button class="mini szary" style="width:100%;margin-top:4px">Wyloguj</button>
+    </form>
+  </aside>
+
+  <div>
+    {% block panel %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

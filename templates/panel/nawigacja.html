@@ -1,0 +1,77 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>Wygląd / Nawigacja – ręczne menu</h2>
+  <p class="podpowiedz">Rysunek 2 z instrukcji: cztery pozycje menu i przycisk plus do
+    wskazania istniejącej strony. Trzy kropki pozwalają przenieść albo usunąć pozycję.
+    Usunięcie pozycji menu nie usuwa strony. Po zmianie na ręczne menu nowe strony
+    dodaje się osobno.</p>
+
+  <table class="lista">
+    <thead>
+      <tr><th>#</th><th>Napis</th><th>Adres docelowy</th><th>Prowadzi do</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><strong>{{ item['label'] }}</strong></td>
+        <td><code>{{ item['url'] }}</code></td>
+        <td class="podpowiedz">{{ item['label'] }}</td>
+        <td>
+          <div class="rzad">
+            <form method="post"><input type="hidden" name="action" value="przenies">
+              <input type="hidden" name="item_id" value="{{ item['id'] }}">
+              <input type="hidden" name="kierunek" value="gora">
+              <button class="mini szary" type="submit" {{ 'disabled' if loop.first }}>↑</button>
+            </form>
+            <form method="post"><input type="hidden" name="action" value="przenies">
+              <input type="hidden" name="item_id" value="{{ item['id'] }}">
+              <input type="hidden" name="kierunek" value="dol">
+              <button class="mini szary" type="submit" {{ 'disabled' if loop.last }}>↓</button>
+            </form>
+            <form method="post" onsubmit="return confirm('Usunąć pozycję menu?');">
+              <input type="hidden" name="action" value="usun">
+              <input type="hidden" name="item_id" value="{{ item['id'] }}">
+              <button class="mini czerwony" type="submit">⋮ Usuń</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">Menu jest puste. W witrynie widoczna byłaby automatyczna
+        Lista stron – dodaj pozycje poniżej.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="rzad" style="margin-top:14px">
+    <a class="przycisk szary" href="{{ url_for('front_page') }}">Sprawdź menu w witrynie</a>
+    <form method="post">
+      <input type="hidden" name="action" value="auto">
+      <button class="mini szary" type="submit">Utwórz ręczne menu z opublikowanych stron</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h3>➕ Dodaj odnośnik do istniejącej strony</h3>
+  <form method="post">
+    <input type="hidden" name="action" value="dodaj">
+    <label for="label">Napis w menu</label>
+    <input type="text" id="label" name="label" required placeholder="np. Kontakt">
+    <label for="url">Adres docelowy</label>
+    <input type="text" id="url" name="url" required placeholder="/strona/kontakt" list="dostepne-strony">
+    <datalist id="dostepne-strony">
+      {% for strona in strony %}
+      <option value="{{ page_url(strona['slug']) }}">{{ strona['title'] }}</option>
+      {% endfor %}
+    </datalist>
+    <p class="podpowiedz">Wybierz istniejącą stronę z listy. Gdy napis jest dobry, ale
+      otwiera złą stronę, popraw adres docelowy i powtórz próbę.</p>
+    <div class="rzad" style="margin-top:14px">
+      <button type="submit">Dodaj do menu</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

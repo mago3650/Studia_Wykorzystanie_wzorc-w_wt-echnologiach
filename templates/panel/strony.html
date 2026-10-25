@@ -1,0 +1,51 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <div class="rzad" style="justify-content:space-between">
+    <h2 style="margin:0">Strony</h2>
+    <a class="przycisk" href="{{ url_for('panel_page_edit') }}">+ Dodaj stronę</a>
+  </div>
+  <p class="podpowiedz">Szkic jest zapisany, ale nieopublikowany. Publikacja udostępnia
+    stronę w tej kopii witryny. Nowe strony dodaje się do menu osobno.</p>
+  <table class="lista">
+    <thead>
+      <tr><th>Tytuł</th><th>Adres</th><th>Stan</th><th>W menu</th><th>Zmieniono</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for strona in strony %}
+      {% set url_strony = '/' if strona['slug'] == 'strona-glowna' else ('/warsztaty' if strona['slug'] == 'warsztaty' else '/strona/' ~ strona['slug']) %}
+      <tr>
+        <td>
+          <strong>{{ strona['title'] }}</strong>
+          {% if strona['is_front'] %}<span class="tag">strona główna</span>{% endif %}
+        </td>
+        <td><code>{{ strona['slug'] }}</code></td>
+        <td>
+          <span class="tag {{ 'publikacja' if strona['status'] == 'publish' else 'szkic' }}">
+            {{ 'Opublikowana' if strona['status'] == 'publish' else 'Szkic' }}
+          </span>
+        </td>
+        <td>
+          {{ 'tak' if menu_items | selectattr('url', 'equalto', url_strony) | list | length else 'nie' }}
+        </td>
+        <td class="podpowiedz">{{ strona['updated_at'] }}</td>
+        <td>
+          <div class="rzad">
+            {% if strona['status'] == 'publish' %}
+              <a class="przycisk mini szary" href="{{ url_strony }}">Zobacz</a>
+            {% endif %}
+            <a class="przycisk mini" href="{{ url_for('panel_page_edit', page_id=strona['id']) }}">Edytuj</a>
+            {% if not strona['is_front'] %}
+            <form method="post" action="{{ url_for('panel_page_delete', page_id=strona['id']) }}"
+                  onsubmit="return confirm('Usunąć stronę „{{ strona['title'] }}”?');">
+              <button class="mini czerwony" type="submit">Usuń</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

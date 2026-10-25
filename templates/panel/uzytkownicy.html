@@ -1,0 +1,38 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <div class="rzad" style="justify-content:space-between">
+    <h2 style="margin:0">Użytkownicy</h2>
+    <a class="przycisk" href="{{ url_for('panel_user_new') }}">+ Dodaj użytkownika</a>
+  </div>
+  <p class="podpowiedz">Redaktor może publikować i poprawiać treść, ale nie zarządza
+    wtyczkami ani ustawieniami całej witryny. Administrator ma szersze uprawnienia.
+    Konta zostaną użyte w krótkim obiegu publikacji na LAB03.
+    Wysyłanie wiadomości e-mail w witrynie ćwiczeniowej:
+    <strong>{{ 'włączone' if email_wysylka else 'wyłączone' }}</strong>.</p>
+
+  <table class="lista">
+    <thead>
+      <tr><th>Nazwa użytkownika</th><th>E-mail</th><th>Rola</th><th>E-mail konta</th><th>Utworzono</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for user in users %}
+      <tr>
+        <td><strong>{{ user['username'] }}</strong></td>
+        <td>{{ user['email'] }}</td>
+        <td><span class="tag {{ 'publikacja' if user['role'] == 'administrator' }}">{{ role_label[user['role']] }}</span></td>
+        <td>{{ 'włączony' if user['email_enabled'] else 'wyłączony' }}</td>
+        <td class="podpowiedz">{{ user['created_at'] }}</td>
+        <td>
+          <div class="rzad">
+            <a class="przycisk mini" href="{{ url_for('panel_user_edit', user_id=user['id']) }}">Edytuj</a>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="podpowiedz">Aby sprawdzić uprawnienia redaktora, wyloguj się i zaloguj jako
+    <code>redaktor_kpu</code> – panel pokaże wtedy tylko Strony, Warsztaty i Nawigację.</p>
+</div>
+{% endblock %}

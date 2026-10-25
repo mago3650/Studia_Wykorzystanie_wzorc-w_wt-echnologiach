@@ -1,0 +1,11 @@
+# Srodowisko i cache
+.venv/
+__pycache__/
+*.py[cod]
+
+# Baza robocza i eksporty (odtwarzalne przez: python -m data.seed)
+instance/
+dist/
+*.zip
+*.png
+!static/*.png

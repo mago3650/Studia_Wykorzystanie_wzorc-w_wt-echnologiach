@@ -1,0 +1,16 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>Kontrola wymagań LAB01 (15 punktów)</h2>
+  <p class="podpowiedz">Automatyczne sprawdzenie rubryki „Co jest oceniane”.
+    <a href="{{ url_for('panel_kontrola', format='json') }}">Wersja JSON</a>.</p>
+  <ul class="kontrola">
+    {% for w in wyniki %}
+    <li class="{{ 'ok' if w['ok'] else 'blad' }}">
+      <span class="znak">{{ '✔' if w['ok'] else '✘' }}</span>
+      <span>{{ w['opis'] }}<br><span class="szczegoly">{{ w['szczegoly'] }}</span></span>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}
