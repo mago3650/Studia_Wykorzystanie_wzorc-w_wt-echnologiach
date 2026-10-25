@@ -14,8 +14,8 @@ NAZWISKA = ("Nazwisko",)
 
 # Jedna wlasna potrzeba odbiorcy dopisana do planu (pkt 1.4 instrukcji).
 WLASNA_POTRZEBA_ODBIORCY = (
-    "potrzebuje potwierdzenia, ze warsztat odbywa sie po godzinach jego pracy, "
-    "bo dojezdza z innego miasta i wraca ostatnim pociagiem"
+    "potrzebuje potwierdzenia, że warsztat odbywa się po godzinach jego pracy, "
+    "bo dojeżdża z innego miasta i wraca ostatnim pociągiem"
 )
 # -------------------------------------------------------------------------------
 
@@ -27,7 +27,7 @@ INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 DB_PATH = os.path.join(INSTANCE_DIR, "lab01.sqlite3")
 DIST_DIR = os.path.join(BASE_DIR, "dist")
 
-NAZWA_WITRYNY = "Klub Praktycznych Umiejetnosci"
+NAZWA_WITRYNY = "Klub Praktycznych Umiejętności"
 JEZYK = "pl_PL"
 STREFA_CZASOWA = "Europe/Warsaw"
 
