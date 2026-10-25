@@ -32,7 +32,7 @@
 
     <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin-top:14px">
       <input type="checkbox" id="email_enabled" name="email_enabled" value="1"
-             style="width:auto" {{ '' if user and user['email_enabled'] else '' }}>
+             style="width:auto" {{ 'checked' if user and user['email_enabled'] else '' }}>
       Wysyłanie wiadomości e-mail dla tego konta
     </label>
     <p class="podpowiedz">Pozostaw wyłączone – witryna ćwiczeniowa nie wysyła poczty.</p>

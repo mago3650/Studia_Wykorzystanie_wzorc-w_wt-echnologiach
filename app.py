@@ -14,7 +14,6 @@ Start:  python run.py   (albo: flask --app app run --host 0.0.0.0 --debug)
 import io
 import json
 import os
-import sqlite3
 import zipfile
 from datetime import datetime, timezone
 from functools import wraps
@@ -23,7 +22,6 @@ from flask import (
     Flask, abort, flash, g, jsonify, redirect, render_template, request,
     send_file, session, url_for,
 )
-from markupsafe import Markup, escape
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import config
@@ -83,6 +81,7 @@ def inject_globals():
         "current_user": current_user(),
         "role_label": ROLE_LABEL,
         "rok": datetime.now().year,
+        "cfg": config,
     }
 
 
@@ -517,6 +516,34 @@ def panel_menu():
                 conn.execute("DELETE FROM menu_items WHERE id = ?", (item["id"],))
                 conn.commit()
                 flash(f"Usunięto pozycję menu „{item['label']}”. Strona nadal istnieje.", "ok")
+        elif akcja == "edytuj":
+            # Instrukcja 3.3: "gdy napis jest dobry, ale otwiera Kontakt,
+            # trzeba poprawic adres docelowy i powtorzyc probe".
+            item = conn.execute(
+                "SELECT * FROM menu_items WHERE id = ?", (request.form.get("item_id"),)
+            ).fetchone()
+            if item is None:
+                flash("Nie znaleziono pozycji menu.", "error")
+            else:
+                label = (request.form.get("label") or "").strip()
+                url = (request.form.get("url") or "").strip()
+                if not label or not url:
+                    flash("Napis i adres docelowy nie mogą być puste.", "error")
+                else:
+                    if not url.startswith(("/", "http://", "https://")):
+                        url = "/" + url
+                    conn.execute(
+                        "UPDATE menu_items SET label = ?, url = ? WHERE id = ?",
+                        (label, url, item["id"]),
+                    )
+                    conn.commit()
+                    cel = znajdz_strone_menu(conn, url)
+                    if cel is None:
+                        flash(
+                            f"Zapisano „{label}” → {url}, ale ten adres nie prowadzi do "
+                            "żadnej opublikowanej strony. Sprawdź adres docelowy.", "error")
+                    else:
+                        flash(f"Poprawiono pozycję „{label}” → {cel['title']} ({url}).", "ok")
         elif akcja == "przenies":
             przesun(conn, request.form.get("item_id"), request.form.get("kierunek"))
         elif akcja == "auto":
@@ -527,13 +554,45 @@ def panel_menu():
     strony = conn.execute(
         "SELECT * FROM pages WHERE status = 'publish' ORDER BY sort_order, id"
     ).fetchall()
+    edytowana = None
+    edytuj_id = request.args.get("edytuj")
+    if edytuj_id:
+        edytowana = conn.execute(
+            "SELECT * FROM menu_items WHERE id = ?", (edytuj_id,)
+        ).fetchone()
     return render_template(
         "panel/nawigacja.html",
         aktywna="nawigacja",
         items=items,
         strony=strony,
         page_url=page_url,
+        edytowana=edytowana,
+        cele_menu=[
+            {"url": page_url(s["slug"]), "title": s["title"]} for s in strony
+        ],
+        sprawdz_cel=lambda u: znajdz_strone_menu(conn, u),
     )
+
+
+def znajdz_strone_menu(conn, url):
+    """Zwraca strone, do ktorej prowadzi adres pozycji menu (albo None).
+
+    Pozwala od razu pokazac, czy napis otwiera wlasciwa strone - odpowiednik
+    proby klikniecia kazdej pozycji menu w witrynie (instrukcja 3.5).
+    """
+    if not url:
+        return None
+    sciezka = url.split("?")[0].split("#")[0]
+    if sciezka == "/":
+        return db.front_page(conn)
+    if sciezka.startswith("/strona/"):
+        slug = sciezka[len("/strona/"):]
+    else:
+        slug = sciezka.lstrip("/")
+    page = db.page_by_slug(conn, slug)
+    if page and page["status"] == "publish":
+        return page
+    return None
 
 
 def przesun(conn, item_id, kierunek):

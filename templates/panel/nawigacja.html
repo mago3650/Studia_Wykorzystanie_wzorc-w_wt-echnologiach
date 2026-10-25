@@ -7,19 +7,47 @@
     Usunięcie pozycji menu nie usuwa strony. Po zmianie na ręczne menu nowe strony
     dodaje się osobno.</p>
 
+  {# Formularz edycji musi leżeć POZA tabelą: <form> jako dziecko <tr> jest
+     niepoprawny i przeglądarka wyniosłaby go poza tabelę. Pola w komórkach
+     wiążemy z nim atrybutem form="...". #}
+  {% if edytowana %}
+  <form method="post" id="form-edytuj"></form>
+  {% endif %}
+
   <table class="lista">
     <thead>
       <tr><th>#</th><th>Napis</th><th>Adres docelowy</th><th>Prowadzi do</th><th></th></tr>
     </thead>
     <tbody>
       {% for item in items %}
+      {% set cel = sprawdz_cel(item['url']) %}
       <tr>
         <td>{{ loop.index }}</td>
+        {% if edytowana and edytowana['id'] == item['id'] %}
+        <td><input type="text" name="label" value="{{ item['label'] }}" required form="form-edytuj"></td>
+        <td><input type="text" name="url" value="{{ item['url'] }}" required
+                   list="dostepne-strony" form="form-edytuj"></td>
+        <td colspan="2">
+          <div class="rzad">
+            <input type="hidden" name="action" value="edytuj" form="form-edytuj">
+            <input type="hidden" name="item_id" value="{{ item['id'] }}" form="form-edytuj">
+            <button class="mini" type="submit" form="form-edytuj">Zapisz</button>
+            <a class="przycisk mini szary" href="{{ url_for('panel_menu') }}">Anuluj</a>
+          </div>
+        </td>
+        {% else %}
         <td><strong>{{ item['label'] }}</strong></td>
         <td><code>{{ item['url'] }}</code></td>
-        <td class="podpowiedz">{{ item['label'] }}</td>
+        <td class="podpowiedz">
+          {% if cel %}
+            <span class="tag publikacja">{{ cel['title'] }}</span>
+          {% else %}
+            <span class="tag szkic">nie prowadzi do opublikowanej strony</span>
+          {% endif %}
+        </td>
         <td>
           <div class="rzad">
+            <a class="przycisk mini" href="{{ url_for('panel_menu', edytuj=item['id']) }}">Edytuj</a>
             <form method="post"><input type="hidden" name="action" value="przenies">
               <input type="hidden" name="item_id" value="{{ item['id'] }}">
               <input type="hidden" name="kierunek" value="gora">
@@ -37,6 +65,7 @@
             </form>
           </div>
         </td>
+        {% endif %}
       </tr>
       {% else %}
       <tr><td colspan="5">Menu jest puste. W witrynie widoczna byłaby automatyczna

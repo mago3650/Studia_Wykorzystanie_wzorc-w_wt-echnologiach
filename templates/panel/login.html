@@ -7,8 +7,8 @@
   <p class="podpowiedz">Konta ćwiczeniowe LAB01 (hasła zapisz we własnej notatce,
     nie używaj ich w innych usługach):</p>
   <p style="font-size:15px;margin-bottom:18px">
-    <span class="tag">Administrator: {{ "administrator_kpu" }}</span>
-    <span class="tag">Redaktor: {{ "redaktor_kpu" }}</span>
+    <span class="tag">Administrator: {{ cfg.ADMIN_USER }}</span>
+    <span class="tag">Redaktor: {{ cfg.EDITOR_USER }}</span>
   </p>
   <form method="post">
     <label for="username">Nazwa użytkownika</label>
