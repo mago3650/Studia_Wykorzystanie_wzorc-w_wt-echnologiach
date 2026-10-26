@@ -1,0 +1,42 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>{{ 'Edytuj stronę' if page else 'Dodaj stronę' }}</h2>
+  <form method="post">
+    <label for="title">Tytuł</label>
+    <input type="text" id="title" name="title" value="{{ page['title'] if page }}" required>
+
+    <label for="slug">Adres (slug)</label>
+    <input type="text" id="slug" name="slug" value="{{ page['slug'] if page }}"
+           placeholder="np. o-klubie">
+    <p class="podpowiedz">Puste pole – adres utworzy się z tytułu. Jeśli strona już
+      istnieje, edytuj ją zamiast tworzyć drugi egzemplarz.</p>
+
+    <label for="content">Treść (bloki HTML: nagłówek H2, akapit, własny HTML)</label>
+    <textarea id="content" name="content" class="code"
+      placeholder='&lt;h2&gt;Nagłówek sekcji&lt;/h2&gt;&#10;&lt;p&gt;Akapit treści.&lt;/p&gt;&#10;&#10;&lt;details&gt;&#10;  &lt;summary&gt;Co przygotować przed warsztatem&lt;/summary&gt;&#10;  &lt;p&gt;Wystarczy pomysł na plakat wydarzenia.&lt;/p&gt;&#10;&lt;/details&gt;'>{{ page['content'] if page }}</textarea>
+    <p class="podpowiedz">Odpowiednik bloku „Własny HTML”. Znaczniki spoza listy są
+      usuwane przy zapisie: {{ dozwolone_znaczniki }}.</p>
+
+    <label for="status">Stan</label>
+    <select id="status" name="status">
+      <option value="publish" {{ 'selected' if page and page['status'] == 'publish' }}>Opublikuj</option>
+      <option value="draft" {{ 'selected' if not page or page['status'] == 'draft' }}>Zapisz szkic</option>
+    </select>
+    <p class="podpowiedz">Planu projektu nie publikuje się ani nie dodaje do menu.</p>
+
+    <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin-top:14px">
+      <input type="checkbox" name="add_to_menu" value="1" style="width:auto">
+      Dodaj odnośnik do menu nawigacyjnego (tylko przy publikacji)
+    </label>
+
+    <div class="rzad" style="margin-top:18px">
+      <button type="submit">Zapisz</button>
+      <a class="przycisk szary" href="{{ url_for('panel_pages') }}">Anuluj</a>
+      {% if page and page['status'] == 'publish' %}
+        <a class="przycisk szary" href="{{ '/' if page['slug'] == 'strona-glowna' else ('/warsztaty' if page['slug'] == 'warsztaty' else '/strona/' ~ page['slug']) }}">Zobacz stronę</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

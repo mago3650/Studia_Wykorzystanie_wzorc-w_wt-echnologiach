@@ -1,0 +1,79 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>Zapis i oddanie (sekcja 5 instrukcji)</h2>
+
+  {% if 'Nazwisko' in nazwiska or not nazwiska %}
+  <div class="flash error">
+    <strong>Nazwisko nie jest jeszcze uzupełnione.</strong> Pliki nazywają się teraz
+    <code>{{ nazwa_zip }}</code> i <code>{{ png1 }}</code>, czyli z wypełniaczem
+    „Nazwisko”. Uzupełnij je w
+    <a href="{{ url_for('panel_general') if is_admin() else '#' }}">Ustawienia → Ogólne → Autorzy pracy</a>{% if not is_admin() %}
+    (potrzebna rola Administrator – poproś o to administratora albo wpisz nazwiska
+    w <code>config.py</code> → <code>NAZWISKA</code>){% endif %}.
+    W parze oddziel nazwiska myślnikiem, np. <code>Kowalska-Nowak</code>.
+  </div>
+  {% else %}
+  <div class="flash ok">
+    Autorzy: <strong>{{ nazwiska | join(', ') }}</strong> – pliki będą nazywać się
+    <code>{{ nazwa_zip }}</code>, <code>{{ png1 }}</code>, <code>{{ png2 }}</code>.
+  </div>
+  {% endif %}
+
+  <h3>1. Obrazy PNG</h3>
+  <p>Zrzut ekranu wykonaj skrótem <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>.
+    Otwórz podgląd, przytnij kadr i zapisz plik pod wymaganą nazwą:</p>
+  <table class="lista">
+    <thead><tr><th>Plik</th><th>Co musi być widoczne</th><th>Podgląd</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>{{ png1 }}</code></td>
+        <td>Strona główna z tytułem, tekstem „Zobacz warsztaty” i całym menu
+          (Strona główna, Warsztaty, O klubie, Kontakt).</td>
+        <td><a class="przycisk mini" href="{{ url_for('front_page') }}">Otwórz</a></td>
+      </tr>
+      <tr>
+        <td><code>{{ png2 }}</code></td>
+        <td>Dwa warsztaty z datą, godziną, miejscem, opisem oraz obiema
+          <strong>rozwiniętymi</strong> odpowiedziami.</td>
+        <td><a class="przycisk mini" href="{{ url_for('warsztaty', rozwiniety=1) }}">Otwórz rozwinięty</a></td>
+      </tr>
+      <tr>
+        <td><code>{{ png3 }}</code></td>
+        <td>Opcjonalny dodatkowy kadr, gdy drugi widok nie mieści się czytelnie.</td>
+        <td><a class="przycisk mini szary" href="{{ url_for('warsztaty') }}">Otwórz</a></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>2. Pełna kopia ZIP</h3>
+  <p>Przycisk tworzy <code>{{ nazwa_zip }}</code> z całym projektem: kodem Flask,
+    szablonami, arkuszem stylów, bazą <code>instance/lab01.sqlite3</code> oraz
+    <code>manifest.json</code> opisującym strony, szkic planu, warsztaty, menu i konta.</p>
+  <p><a class="przycisk" href="{{ url_for('panel_export') }}">Pobierz {{ nazwa_zip }}</a></p>
+  <p class="podpowiedz">Eksport treści do XML nie zastępuje tej kopii – tu odpowiednikiem
+    jest właśnie ZIP całego projektu wraz z bazą.</p>
+
+  <h3>3. Sprawdzenie kopii</h3>
+  <p>Po pobraniu otwórz <a href="{{ url_for('panel_kontrola') }}">Kontrolę wymagań</a>
+    i sprawdź, czy wszystkie punkty są zaznaczone na zielono. Kopię ZIP i obrazy PNG
+    zachowaj na LAB02.</p>
+
+  <h3>4. Oddanie w Teams</h3>
+  <p>Teams → Zadania → LAB01 → dołącz <code>{{ nazwa_zip }}</code> oraz PNG,
+    sprawdź podgląd i naciśnij <strong>Oddaj</strong>. W parze nazwy plików mogą
+    zawierać oba nazwiska.</p>
+</div>
+
+{% if is_admin() %}
+<div class="card">
+  <h3>Dane początkowe</h3>
+  <p class="podpowiedz">Przywraca strony, szkic planu, dwa warsztaty, menu i konta
+    do stanu z instrukcji.</p>
+  <form method="post" action="{{ url_for('panel_reset') }}"
+        onsubmit="return confirm('Nadpisać bieżącą treść danymi początkowymi?');">
+    <button class="czerwony" type="submit">Przywróć dane początkowe LAB01</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

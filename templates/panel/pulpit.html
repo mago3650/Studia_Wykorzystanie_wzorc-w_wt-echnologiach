@@ -1,0 +1,51 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>Pulpit – {{ site_title }}</h2>
+  <p>Zalogowano jako <strong>{{ current_user['username'] }}</strong>
+    ({{ role_label[current_user['role']] }}).
+    {% if current_user['role'] == 'editor' %}
+      Redaktor może publikować i poprawiać treść, ale nie zarządza ustawieniami
+      całej witryny ani użytkownikami.
+    {% endif %}
+  </p>
+  <div class="rzad">
+    <a class="przycisk" href="{{ url_for('front_page') }}">Zobacz stronę główną</a>
+    <a class="przycisk szary" href="{{ url_for('warsztaty') }}">Zobacz warsztaty</a>
+    <a class="przycisk szary" href="{{ url_for('warsztaty', rozwiniety=1) }}">Warsztaty z rozwiniętymi odpowiedziami</a>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Stan witryny</h3>
+  <p>
+    <span class="tag publikacja">opublikowane strony: {{ strony | length }}</span>
+    <span class="tag">warsztaty: {{ warsztaty | length }}</span>
+    <span class="tag">pozycje menu: {{ menu_items | length }}</span>
+    <span class="tag">język: {{ site_settings.get('language') }}</span>
+    <span class="tag">strefa: {{ site_settings.get('timezone') }}</span>
+  </p>
+  <ul class="kontrola">
+    {% for w in wyniki %}
+    <li class="{{ 'ok' if w['ok'] else 'blad' }}">
+      <span class="znak">{{ '✔' if w['ok'] else '✘' }}</span>
+      <span>{{ w['opis'] }}<br><span class="szczegoly">{{ w['szczegoly'] }}</span></span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p style="margin-top:14px"><a href="{{ url_for('panel_kontrola') }}">Otwórz pełną kontrolę wymagań →</a></p>
+</div>
+
+<div class="card">
+  <h3>Kolejność pracy według instrukcji LAB01</h3>
+  <ol>
+    <li>Ustawienia / Ogólne: nazwa, język Polski, strefa Warszawa (rola: Administrator).</li>
+    <li>Strony: cztery opublikowane + szkic „Plan projektu LAB01” (nie publikuj go).</li>
+    <li>Ustawienia / Czytanie: statyczna strona główna, pole „Strona z wpisami” puste.</li>
+    <li>Nawigacja: ręczne menu – Strona główna, Warsztaty, O klubie, Kontakt.</li>
+    <li>Warsztaty: dwa kompletne warsztaty, każdy z sekcją <code>details / summary / p</code>.</li>
+    <li>Użytkownicy: konto {{ cfg.EDITOR_USER }} z rolą Redaktor, e-mail wyłączony.</li>
+    <li>Zrzuty i ZIP: dwa obrazy PNG oraz pełna kopia projektu.</li>
+  </ol>
+</div>
+{% endblock %}

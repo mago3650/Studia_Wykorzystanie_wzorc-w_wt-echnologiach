@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block bodyclass %}panel{% endblock %}
+{% block title %}Logowanie · Panel{% endblock %}
+{% block content %}
+<div class="card" style="max-width:460px;margin:30px auto">
+  <h1 style="font-size:28px">Logowanie do panelu</h1>
+  <p class="podpowiedz">Konta ćwiczeniowe LAB01 (hasła zapisz we własnej notatce,
+    nie używaj ich w innych usługach):</p>
+  <p style="font-size:15px;margin-bottom:18px">
+    <span class="tag">Administrator: {{ cfg.ADMIN_USER }}</span>
+    <span class="tag">Redaktor: {{ cfg.EDITOR_USER }}</span>
+  </p>
+  <form method="post">
+    <label for="username">Nazwa użytkownika</label>
+    <input type="text" id="username" name="username" required autofocus>
+    <label for="password">Hasło</label>
+    <input type="password" id="password" name="password" required>
+    <div class="rzad" style="margin-top:18px">
+      <button type="submit">Zaloguj się</button>
+      <a class="przycisk szary" href="{{ url_for('front_page') }}">Wróć do witryny</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

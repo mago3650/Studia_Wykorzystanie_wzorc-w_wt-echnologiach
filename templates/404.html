@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Nie znaleziono strony · {{ site_title }}{% endblock %}
+{% block content %}
+<h1>Nie znaleziono strony</h1>
+<p>Ta strona nie istnieje albo nie jest opublikowana. Wybierz pozycję menu:</p>
+<ul>
+  {% for strona in strony %}
+  <li>
+    <a href="{{ '/' if strona['is_front'] else ('/warsztaty' if strona['slug'] == 'warsztaty' else '/strona/' ~ strona['slug']) }}">{{ strona['title'] }}</a>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

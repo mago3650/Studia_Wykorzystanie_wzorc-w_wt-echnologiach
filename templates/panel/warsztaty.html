@@ -1,0 +1,48 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <div class="rzad" style="justify-content:space-between">
+    <h2 style="margin:0">Warsztaty</h2>
+    <div class="rzad">
+      <a class="przycisk szary" href="{{ url_for('warsztaty', rozwiniety=1) }}">Podgląd z rozwiniętymi odpowiedziami</a>
+      <a class="przycisk" href="{{ url_for('panel_workshop_edit') }}">+ Dodaj warsztat</a>
+    </div>
+  </div>
+  <p class="podpowiedz">Każdy warsztat musi mieć komplet danych: tytuł (H2), datę,
+    godzinę, miejsce i opis oraz własną sekcję <code>details / summary / p</code>.
+    Termin dopasuj do odbiorcy z planu – jeśli może przyjść dopiero wieczorem,
+    warsztat nie powinien zaczynać się rano.</p>
+
+  <table class="lista">
+    <thead>
+      <tr><th>#</th><th>Tytuł (H2)</th><th>Termin</th><th>Miejsce</th><th>FAQ HTML</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for w in warsztaty %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><strong>{{ w['title'] }}</strong><br><span class="podpowiedz">{{ w['description'] }}</span></td>
+        <td>{{ w['date_text'] }}<br>{{ w['time_text'] }}</td>
+        <td>{{ w['place'] }}</td>
+        <td>
+          {% if '<details' in w['faq_html'] and '<summary' in w['faq_html'] and '<p' in w['faq_html'] %}
+            <span class="tag publikacja">details + summary + p</span>
+          {% else %}
+            <span class="tag szkic">uzupełnij strukturę</span>
+          {% endif %}
+        </td>
+        <td>
+          <div class="rzad">
+            <a class="przycisk mini" href="{{ url_for('panel_workshop_edit', workshop_id=w['id']) }}">Edytuj</a>
+            <form method="post" action="{{ url_for('panel_workshop_delete', workshop_id=w['id']) }}"
+                  onsubmit="return confirm('Usunąć warsztat?');">
+              <button class="mini czerwony" type="submit">Usuń</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

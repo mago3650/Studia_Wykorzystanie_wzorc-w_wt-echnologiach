@@ -1,0 +1,58 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>{{ 'Edytuj warsztat' if warsztat else 'Dodaj drugi warsztat' }}</h2>
+  <form method="post">
+    <label for="title">Tytuł (nagłówek H2)</label>
+    <input type="text" id="title" name="title" value="{{ warsztat['title'] if warsztat }}"
+           required placeholder="np. Plan tygodnia w kalendarzu internetowym">
+
+    <div class="rzad" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div>
+        <label for="date_text">Data</label>
+        <input type="text" id="date_text" name="date_text" value="{{ warsztat['date_text'] if warsztat }}"
+               required placeholder="25 listopada 2026">
+      </div>
+      <div>
+        <label for="time_text">Godzina</label>
+        <input type="text" id="time_text" name="time_text" value="{{ warsztat['time_text'] if warsztat }}"
+               required placeholder="godzina 18.30">
+      </div>
+    </div>
+
+    <label for="place">Miejsce</label>
+    <input type="text" id="place" name="place" value="{{ warsztat['place'] if warsztat }}"
+           required placeholder="sala 7">
+
+    <label for="description">Opis (jedno zdanie)</label>
+    <textarea id="description" name="description" style="min-height:90px" required
+      placeholder="Co uczestnik zrobi na spotkaniu i dla kogo jest warsztat.">{{ warsztat['description'] if warsztat }}</textarea>
+
+    <label for="faq_html">Własny HTML – sekcja rozwijana</label>
+    <textarea id="faq_html" name="faq_html" class="code" required></textarea>
+    <p class="podpowiedz">Zachowaj strukturę <code>details</code> →
+      <code>summary</code> (widoczne pytanie) → <code>p</code> (odpowiedź).
+      Teksty można zmieniać bez usuwania znaczników.</p>
+
+    <div class="rzad" style="margin-top:18px">
+      <button type="submit">Zapisz warsztat</button>
+      <a class="przycisk szary" href="{{ url_for('panel_workshops') }}">Anuluj</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block skrypty %}
+<script>
+  /* Pole HTML wypełniamy ze skryptu, żeby znaczniki nie zostały potraktowane
+     jako treść przeglądarki (odpowiednik okna „Własny HTML” z WordPressa). */
+  var szablon = [
+    '<details>',
+    '  <summary>Co przygotować przed warsztatem</summary>',
+    '  <p>Przygotuj plan swoich zajęć i rozkład dojazdów.</p>',
+    '</details>'
+  ].join('\n');
+  var zapisane = {{ (warsztat['faq_html'] if warsztat else '') | tojson }};
+  document.getElementById('faq_html').value = zapisane || szablon;
+</script>
+{% endblock %}

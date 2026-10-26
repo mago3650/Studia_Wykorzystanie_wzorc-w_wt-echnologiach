@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="{{ site_settings.get('language', 'pl_PL')[:2] }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ site_title }}{% endblock %}</title>
+  <meta name="description" content="Klub Praktycznych Umiejętności – krótkie warsztaty dla studentów. Projekt edukacyjny LAB01.">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="{{ url_for('front_page') }}">{{ site_title }}</a>
+    <nav class="menu" aria-label="Menu główne">
+      <ul>
+        {% for item in menu_items %}
+        <li>
+          <a href="{{ item['url'] }}"{% if item['url'] == aktywna %} class="aktywna" aria-current="page"{% endif %}>{{ item['label'] }}</a>
+        </li>
+        {% else %}
+        <li><span class="tag">menu jest puste – ustaw je w panelu / Nawigacja</span></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    {% if is_editor() %}
+      <a class="przycisk szary" style="padding:7px 12px;font-size:14px" href="{{ url_for('panel') }}">Panel</a>
+    {% else %}
+      <a class="przycisk szary" style="padding:7px 12px;font-size:14px" href="{{ url_for('panel_login') }}">Zaloguj</a>
+    {% endif %}
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    {% with komunikaty = get_flashed_messages(with_categories=true) %}
+      {% for kategoria, tekst in komunikaty %}
+      <div class="flash {{ kategoria }}">{{ tekst }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p style="margin:0">
+      {{ site_title }} · {{ site_settings.get('timezone', 'Europe/Warsaw') }} ·
+      LAB01 Witryna i nawigacja (Flask)
+    </p>
+    <p style="margin:6px 0 0">Witryna jest projektem edukacyjnym. Wszystkie wydarzenia
+      i dane kontaktowe są fikcyjne.</p>
+  </div>
+</footer>
+
+{% block skrypty %}{% endblock %}
+</body>
+</html>

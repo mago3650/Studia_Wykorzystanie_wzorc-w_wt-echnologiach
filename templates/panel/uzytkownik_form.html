@@ -1,0 +1,46 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>{{ 'Edytuj konto' if user else 'Dodaj użytkownika' }}</h2>
+  <p class="podpowiedz">Konta są ćwiczeniowe i fikcyjne. Hasło zapisz we własnej notatce
+    i nie używaj go w innych usługach.</p>
+  <form method="post">
+    {% if not user %}
+    <label for="username">Nazwa użytkownika</label>
+    <input type="text" id="username" name="username" value="redaktor_kpu" required>
+    <p class="podpowiedz">Istniejące konto trzeba sprawdzić na liście zamiast tworzyć je ponownie.</p>
+    {% else %}
+    <label>Nazwa użytkownika</label>
+    <input type="text" value="{{ user['username'] }}" disabled>
+    {% endif %}
+
+    <label for="email">Adres e-mail</label>
+    <input type="email" id="email" name="email"
+           value="{{ user['email'] if user else 'redaktor@example.com' }}" required>
+    <p class="podpowiedz">Adres fikcyjny – nie służy do prawdziwej korespondencji.</p>
+
+    <label for="password">{{ 'Nowe hasło (pozostaw puste, aby nie zmieniać)' if user else 'Hasło ćwiczeniowe' }}</label>
+    <input type="password" id="password" name="password" {{ '' if user else 'required' }} minlength="8">
+
+    <label for="role">Rola</label>
+    <select id="role" name="role">
+      <option value="editor" {{ 'selected' if not user or user['role'] == 'editor' }}>Redaktor</option>
+      <option value="administrator" {{ 'selected' if user and user['role'] == 'administrator' }}>Administrator</option>
+    </select>
+    <p class="podpowiedz">Redaktor: publikowanie i poprawianie treści.
+      Administrator: także ustawienia witryny i konta użytkowników.</p>
+
+    <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin-top:14px">
+      <input type="checkbox" id="email_enabled" name="email_enabled" value="1"
+             style="width:auto" {{ 'checked' if user and user['email_enabled'] else '' }}>
+      Wysyłanie wiadomości e-mail dla tego konta
+    </label>
+    <p class="podpowiedz">Pozostaw wyłączone – witryna ćwiczeniowa nie wysyła poczty.</p>
+
+    <div class="rzad" style="margin-top:18px">
+      <button type="submit">Zapisz konto</button>
+      <a class="przycisk szary" href="{{ url_for('panel_users') }}">Anuluj</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

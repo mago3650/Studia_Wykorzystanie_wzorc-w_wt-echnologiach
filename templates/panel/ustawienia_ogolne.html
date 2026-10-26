@@ -1,0 +1,40 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>Ustawienia / Ogólne</h2>
+  <form method="post">
+    <label for="site_title">Nazwa witryny</label>
+    <input type="text" id="site_title" name="site_title" value="{{ ustawienia.get('site_title') }}">
+
+    <label for="language">Język</label>
+    <select id="language" name="language">
+      <option value="pl_PL" {{ 'selected' if ustawienia.get('language') == 'pl_PL' }}>Polski</option>
+      <option value="en_US" {{ 'selected' if ustawienia.get('language') == 'en_US' }}>English (United States)</option>
+    </select>
+
+    <label for="timezone">Strefa czasowa</label>
+    <select id="timezone" name="timezone">
+      <option value="Europe/Warsaw" {{ 'selected' if ustawienia.get('timezone') == 'Europe/Warsaw' }}>Warszawa (Europe/Warsaw)</option>
+      <option value="UTC" {{ 'selected' if ustawienia.get('timezone') == 'UTC' }}>UTC</option>
+    </select>
+    <p class="podpowiedz">Strefa nie przelicza godzin wpisanych ręcznie w tekście
+      warsztatu – godziny podaje się słownie, np. „godzina 16.00”.</p>
+
+    <label for="submitter">Autorzy pracy (nazwiska w nazwach plików)</label>
+    <input type="text" id="submitter" name="submitter" value="{{ ustawienia.get('submitter') }}">
+    <p class="podpowiedz">Wpływa na nazwę kopii ZIP oraz nazwy obrazów PNG.
+      W parze oddziel nazwiska myślnikiem, np. <code>Kowalska-Nowak</code>.</p>
+
+    <div class="rzad" style="margin-top:18px">
+      <button type="submit">Zapisz zmiany</button>
+      <a class="przycisk szary" href="{{ url_for('panel_reading') }}">Ustawienia / Czytanie →</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Adresy witryny</h3>
+  <p class="podpowiedz">Adresów witryny nie zmieniamy (instrukcja 1.2). Witryna działa pod
+    <code>{{ request.host_url }}</code>.</p>
+</div>
+{% endblock %}

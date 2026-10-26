@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ page['title'] }} · {{ site_title }}{% endblock %}
+
+{% block content %}
+<article>
+  <h1>{{ page['title'] }}</h1>
+  {{ page['content'] | safe }}
+
+  {% for warsztat in warsztaty %}
+  <section class="warsztat">
+    <h2>{{ warsztat['title'] }}</h2>
+    <ul class="dane">
+      <li><span class="etykieta">Termin:</span> {{ warsztat['date_text'] }}, {{ warsztat['time_text'] }}.</li>
+      <li><span class="etykieta">Miejsce:</span> {{ warsztat['place'] }}.</li>
+    </ul>
+    <p>Opis: {{ warsztat['description'] }}</p>
+    <div class="faq">{{ warsztat['faq_html'] | safe }}</div>
+  </section>
+  {% else %}
+  <p class="tag">Brak warsztatów – dodaj je w panelu: Warsztaty → Dodaj warsztat.</p>
+  {% endfor %}
+</article>
+{% endblock %}
+
+{% block skrypty %}
+{% if rozwiniety %}
+<script>
+  /* Widok do zrzutu ekranu LAB01_..._02.png: wszystkie odpowiedzi rozwinięte. */
+  document.querySelectorAll('details').forEach(function (el) { el.open = true; });
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>Ustawienia / Czytanie</h2>
+  <p class="podpowiedz">Rysunek 1 z instrukcji: wybór statycznej strony głównej.
+    Sam tytuł strony nie ustala początku witryny.</p>
+  <form method="post">
+    <label for="show_on_front">Strona główna wyświetla</label>
+    <select id="show_on_front" name="show_on_front" disabled>
+      <option value="page" selected>statyczną stronę (wybrane)</option>
+    </select>
+
+    <label for="front_page_id">Statyczna strona główna</label>
+    <select id="front_page_id" name="front_page_id" required>
+      <option value="">— wybierz opublikowaną stronę —</option>
+      {% for strona in strony %}
+      <option value="{{ strona['id'] }}" {{ 'selected' if strona['id'] | string == front_id }}>{{ strona['title'] }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="posts_page_id">Strona z wpisami</label>
+    <select id="posts_page_id" name="posts_page_id" disabled>
+      <option value="">— pozostaje puste —</option>
+    </select>
+    <p class="podpowiedz">Pole „Strona z wpisami” pozostaje puste.</p>
+
+    <div class="rzad" style="margin-top:18px">
+      <button type="submit">Zapisz zmiany</button>
+      <a class="przycisk szary" href="{{ url_for('front_page') }}">Sprawdź stronę główną</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
