@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -636,6 +637,127 @@ class TestEksportZip(BazaTestu):
             self.assertFalse(nazwa.startswith(".git/"), nazwa)
             self.assertFalse(nazwa.startswith("dist/"), nazwa)
             self.assertNotIn("__pycache__", nazwa)
+
+    def test_baza_dolaczona_nawet_gdy_lezy_poza_katalogiem(self):
+        """Regresja: kopia ZIP byla niepelna, gdy bazy nie znalazl spacer po katalogu.
+
+        Testy celowo trzymaja baze w katalogu tymczasowym (poza BASE_DIR), czyli
+        dokladnie tak, jak wyglada swieze srodowisko bez instance/ - stary kod
+        wysylal wtedy ZIP bez bazy, a instrukcja 5.3 wymaga, zeby kopia zawierala
+        strony, szkic planu i wlasny warsztat.
+        """
+        self.assertFalse(
+            os.path.abspath(config.DB_PATH).startswith(
+                os.path.abspath(config.BASE_DIR) + os.sep),
+            "zalozenie testu: baza musi lezec poza katalogiem projektu")
+        _, z = self.pobierz()
+        self.assertIn(application.DB_ARCNAME, z.namelist())
+        self.assertGreater(z.getinfo(application.DB_ARCNAME).file_size, 0)
+
+    def test_baza_z_kopii_daje_sie_otworzyc_i_ma_cala_tresc(self):
+        """Mocniejsze niz sama obecnosc pliku: baza z ZIP musi byc uzywalna."""
+        _, z = self.pobierz()
+        sciezka = os.path.join(_TMP, "baza_z_kopii.sqlite3")
+        with open(sciezka, "wb") as fh:
+            fh.write(z.read(application.DB_ARCNAME))
+        conn = sqlite3.connect(sciezka)
+        try:
+            conn.row_factory = sqlite3.Row
+            strony = conn.execute("SELECT * FROM pages").fetchall()
+            self.assertEqual(len(strony), 5)
+            self.assertIn("plan-projektu-lab01", [s["slug"] for s in strony])
+            self.assertEqual(
+                [s["status"] for s in strony if s["slug"] == "plan-projektu-lab01"], ["draft"])
+            self.assertEqual(len(conn.execute("SELECT * FROM workshops").fetchall()), 2)
+            self.assertTrue(
+                WYMAGANE_MENU.issubset(
+                    {r["url"] for r in conn.execute("SELECT * FROM menu_items")}))
+            self.assertEqual(len(conn.execute("SELECT * FROM users").fetchall()), 2)
+            self.assertEqual(
+                conn.execute("SELECT value FROM settings WHERE key='site_title'"
+                             ).fetchone()["value"],
+                config.NAZWA_WITRYNY)
+        finally:
+            conn.close()
+            os.remove(sciezka)
+
+    def test_manifest_zglosi_baze(self):
+        _, z = self.pobierz()
+        m = json.loads(z.read("manifest.json"))
+        self.assertIn("baza_w_kopii", m)
+        self.assertTrue(m["baza_w_kopii"]["dolaczona"])
+        self.assertEqual(m["baza_w_kopii"]["adres_w_archiwum"], application.DB_ARCNAME)
+        self.assertGreater(m["baza_w_kopii"]["rozmiar_bajtow"], 0)
+
+    def test_gitignore_jest_w_kopii(self):
+        """Bez .gitignore po odtworzeniu instance/ i dist/ trafilyby do Gita."""
+        _, z = self.pobierz()
+        self.assertIn(".gitignore", z.namelist())
+        self.assertIn("instance/", z.read(".gitignore").decode("utf-8"))
+
+    def test_brak_duplikatu_bazy_w_archiwum(self):
+        _, z = self.pobierz()
+        bazy = [n for n in z.namelist() if n.endswith(".sqlite3")]
+        self.assertEqual(bazy, [application.DB_ARCNAME])
+
+    def test_klucz_sesji_nie_trafia_do_kopii(self):
+        """Regresja bezpieczeństwa: instance/secret_key był w oddawanym ZIP-ie.
+
+        To klucz podpisywania sesji Flaska - kto go ma, może podrobić ciasteczko
+        sesji i wejść jako administrator_kpu bez hasła. Kopia jest oddawana przez
+        Teams i może być przekazywana dalej, więc sekret nie ma prawa się w niej
+        znaleźć.
+
+        Znacznik jest losowany w trakcie testu (uuid), bo ZIP zawiera także kod
+        źródłowy tego pliku - stały łańcuch trafiałby sam w siebie i test
+        wykrywałby "wyciek" we własnym źródle.
+        """
+        import uuid
+        znacznik = f"tajny-klucz-{uuid.uuid4().hex}"
+        katalog = os.path.join(config.BASE_DIR, "instance")
+        plik = os.path.join(katalog, "secret_key")
+        os.makedirs(katalog, exist_ok=True)
+        poprzednia = None
+        if os.path.exists(plik):
+            with open(plik, "r", encoding="utf-8") as fh:
+                poprzednia = fh.read()
+        with open(plik, "w", encoding="utf-8") as fh:
+            fh.write(znacznik)
+        try:
+            _, z = self.pobierz()
+            nazwy = z.namelist()
+            self.assertNotIn("instance/secret_key", nazwy)
+            self.assertFalse([n for n in nazwy if "secret_key" in n],
+                             "klucz sesji wyciekł do kopii ZIP")
+            for wpis in nazwy:
+                self.assertNotIn(znacznik, z.read(wpis).decode("utf-8", "ignore"),
+                                 f"zawartość klucza sesji znalezione w {wpis}")
+            # baza nadal ma być obecna - wykluczenie instance/ nie może jej zabrać
+            self.assertIn(application.DB_ARCNAME, nazwy)
+        finally:
+            if poprzednia is None:
+                os.remove(plik)
+            else:
+                with open(plik, "w", encoding="utf-8") as fh:
+                    fh.write(poprzednia)
+
+    def test_filtr_sekretow(self):
+        for nazwa in ("secret_key", ".env", "credentials", ".netrc",
+                      "serwer.pem", "klucz.key", "cert.p12", "produkcyjna.env"):
+            with self.subTest(nazwa=nazwa):
+                self.assertTrue(application.czy_to_sekret(nazwa))
+        for nazwa in ("app.py", "README.md", ".gitignore", "style.css",
+                      "lab01.sqlite3", "klawiatura.py"):
+            with self.subTest(nazwa=nazwa):
+                self.assertFalse(application.czy_to_sekret(nazwa))
+
+    def test_instance_wykluczony_ale_baza_dolaczona(self):
+        """Wykluczenie katalogu instance/ nie może zgubić bazy."""
+        self.assertIn("instance", application.EXCLUDE_DIRS)
+        _, z = self.pobierz()
+        nazwy = z.namelist()
+        self.assertEqual([n for n in nazwy if n.startswith("instance/")],
+                         [application.DB_ARCNAME])
 
 
 class TestNazwyPlikowOddania(unittest.TestCase):
