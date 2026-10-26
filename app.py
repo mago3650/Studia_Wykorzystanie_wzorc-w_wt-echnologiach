@@ -885,11 +885,30 @@ def panel_export():
     return send_file(buf, mimetype="application/zip", as_attachment=True, download_name=nazwa)
 
 
-EXCLUDE_DIRS = {".git", ".venv", "__pycache__", "dist", "node_modules", ".idea", ".vscode"}
+# "instance" jest wykluczony celowo: spacer po tym katalogu wciagal do kopii
+# klucz podpisywania sesji (instance/secret_key), czyli pozwalal podrobic sesje
+# administratora kazdemu, kto dostanie oddany ZIP. Trafia tam takze baza, ktora
+# dolaczamy osobno i jawnie (zob. dolacz_baze) - dzieki temu w archiwum nie ma
+# ani sekretow, ani dwoch wpisow o tej samej nazwie.
+EXCLUDE_DIRS = {".git", ".venv", "__pycache__", "dist", "instance",
+                "node_modules", ".idea", ".vscode"}
 EXCLUDE_EXT = {".pyc", ".zip", ".png", ".jpg", ".sqlite3-journal"}
 # Pliki kropkowe naleza do projektu i warto je miec w kopii (bez nich po
 # odtworzeniu instance/ i dist/ trafilyby do Gita).
 DOPUSCZONE_KROPKOWE = {".gitignore"}
+
+# Sekrety, ktore nigdy nie moga trafic do oddawanej kopii.
+def czy_to_sekret(nazwa):
+    """Czy plik wyglada na sekret, ktory nie powinien znalezc sie w ZIP-ie.
+
+    Kopia jest oddawana przez Teams i moze byc dalej przekazywana, wiec nie
+    wolno w niej umieszczac materialow pozwalajacych podrobic sesje albo
+    odczytac hasla.
+    """
+    mala = nazwa.lower()
+    if mala in ("secret_key", "credentials", ".env", ".netrc", ".git-credentials"):
+        return True
+    return mala.endswith((".pem", ".key", ".p12", ".pfx", ".env"))
 
 # Baza zawsze trafia do archiwum pod tym samym, stalym adresem - niezaleznie od
 # tego, gdzie fizycznie lezy config.DB_PATH. Dzieki temu kopia ZIP jest pelna
@@ -905,6 +924,8 @@ def iteruj_pliki_projektu():
             if ext in EXCLUDE_EXT:
                 continue
             if name.startswith(".") and name not in DOPUSCZONE_KROPKOWE:
+                continue
+            if czy_to_sekret(name):
                 continue
             sciezka = os.path.join(root, name)
             # Baze dolaczamy osobno (zob. dolacz_baze), zeby nie zalezec od jej

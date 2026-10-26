@@ -700,6 +700,65 @@ class TestEksportZip(BazaTestu):
         bazy = [n for n in z.namelist() if n.endswith(".sqlite3")]
         self.assertEqual(bazy, [application.DB_ARCNAME])
 
+    def test_klucz_sesji_nie_trafia_do_kopii(self):
+        """Regresja bezpieczeństwa: instance/secret_key był w oddawanym ZIP-ie.
+
+        To klucz podpisywania sesji Flaska - kto go ma, może podrobić ciasteczko
+        sesji i wejść jako administrator_kpu bez hasła. Kopia jest oddawana przez
+        Teams i może być przekazywana dalej, więc sekret nie ma prawa się w niej
+        znaleźć.
+
+        Znacznik jest losowany w trakcie testu (uuid), bo ZIP zawiera także kod
+        źródłowy tego pliku - stały łańcuch trafiałby sam w siebie i test
+        wykrywałby "wyciek" we własnym źródle.
+        """
+        import uuid
+        znacznik = f"tajny-klucz-{uuid.uuid4().hex}"
+        katalog = os.path.join(config.BASE_DIR, "instance")
+        plik = os.path.join(katalog, "secret_key")
+        os.makedirs(katalog, exist_ok=True)
+        poprzednia = None
+        if os.path.exists(plik):
+            with open(plik, "r", encoding="utf-8") as fh:
+                poprzednia = fh.read()
+        with open(plik, "w", encoding="utf-8") as fh:
+            fh.write(znacznik)
+        try:
+            _, z = self.pobierz()
+            nazwy = z.namelist()
+            self.assertNotIn("instance/secret_key", nazwy)
+            self.assertFalse([n for n in nazwy if "secret_key" in n],
+                             "klucz sesji wyciekł do kopii ZIP")
+            for wpis in nazwy:
+                self.assertNotIn(znacznik, z.read(wpis).decode("utf-8", "ignore"),
+                                 f"zawartość klucza sesji znalezione w {wpis}")
+            # baza nadal ma być obecna - wykluczenie instance/ nie może jej zabrać
+            self.assertIn(application.DB_ARCNAME, nazwy)
+        finally:
+            if poprzednia is None:
+                os.remove(plik)
+            else:
+                with open(plik, "w", encoding="utf-8") as fh:
+                    fh.write(poprzednia)
+
+    def test_filtr_sekretow(self):
+        for nazwa in ("secret_key", ".env", "credentials", ".netrc",
+                      "serwer.pem", "klucz.key", "cert.p12", "produkcyjna.env"):
+            with self.subTest(nazwa=nazwa):
+                self.assertTrue(application.czy_to_sekret(nazwa))
+        for nazwa in ("app.py", "README.md", ".gitignore", "style.css",
+                      "lab01.sqlite3", "klawiatura.py"):
+            with self.subTest(nazwa=nazwa):
+                self.assertFalse(application.czy_to_sekret(nazwa))
+
+    def test_instance_wykluczony_ale_baza_dolaczona(self):
+        """Wykluczenie katalogu instance/ nie może zgubić bazy."""
+        self.assertIn("instance", application.EXCLUDE_DIRS)
+        _, z = self.pobierz()
+        nazwy = z.namelist()
+        self.assertEqual([n for n in nazwy if n.startswith("instance/")],
+                         [application.DB_ARCNAME])
+
 
 class TestNazwyPlikowOddania(unittest.TestCase):
     def test_zip_jedno_nazwisko(self):
