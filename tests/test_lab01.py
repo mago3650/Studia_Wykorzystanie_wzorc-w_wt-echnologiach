@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -636,6 +637,68 @@ class TestEksportZip(BazaTestu):
             self.assertFalse(nazwa.startswith(".git/"), nazwa)
             self.assertFalse(nazwa.startswith("dist/"), nazwa)
             self.assertNotIn("__pycache__", nazwa)
+
+    def test_baza_dolaczona_nawet_gdy_lezy_poza_katalogiem(self):
+        """Regresja: kopia ZIP byla niepelna, gdy bazy nie znalazl spacer po katalogu.
+
+        Testy celowo trzymaja baze w katalogu tymczasowym (poza BASE_DIR), czyli
+        dokladnie tak, jak wyglada swieze srodowisko bez instance/ - stary kod
+        wysylal wtedy ZIP bez bazy, a instrukcja 5.3 wymaga, zeby kopia zawierala
+        strony, szkic planu i wlasny warsztat.
+        """
+        self.assertFalse(
+            os.path.abspath(config.DB_PATH).startswith(
+                os.path.abspath(config.BASE_DIR) + os.sep),
+            "zalozenie testu: baza musi lezec poza katalogiem projektu")
+        _, z = self.pobierz()
+        self.assertIn(application.DB_ARCNAME, z.namelist())
+        self.assertGreater(z.getinfo(application.DB_ARCNAME).file_size, 0)
+
+    def test_baza_z_kopii_daje_sie_otworzyc_i_ma_cala_tresc(self):
+        """Mocniejsze niz sama obecnosc pliku: baza z ZIP musi byc uzywalna."""
+        _, z = self.pobierz()
+        sciezka = os.path.join(_TMP, "baza_z_kopii.sqlite3")
+        with open(sciezka, "wb") as fh:
+            fh.write(z.read(application.DB_ARCNAME))
+        conn = sqlite3.connect(sciezka)
+        try:
+            conn.row_factory = sqlite3.Row
+            strony = conn.execute("SELECT * FROM pages").fetchall()
+            self.assertEqual(len(strony), 5)
+            self.assertIn("plan-projektu-lab01", [s["slug"] for s in strony])
+            self.assertEqual(
+                [s["status"] for s in strony if s["slug"] == "plan-projektu-lab01"], ["draft"])
+            self.assertEqual(len(conn.execute("SELECT * FROM workshops").fetchall()), 2)
+            self.assertTrue(
+                WYMAGANE_MENU.issubset(
+                    {r["url"] for r in conn.execute("SELECT * FROM menu_items")}))
+            self.assertEqual(len(conn.execute("SELECT * FROM users").fetchall()), 2)
+            self.assertEqual(
+                conn.execute("SELECT value FROM settings WHERE key='site_title'"
+                             ).fetchone()["value"],
+                config.NAZWA_WITRYNY)
+        finally:
+            conn.close()
+            os.remove(sciezka)
+
+    def test_manifest_zglosi_baze(self):
+        _, z = self.pobierz()
+        m = json.loads(z.read("manifest.json"))
+        self.assertIn("baza_w_kopii", m)
+        self.assertTrue(m["baza_w_kopii"]["dolaczona"])
+        self.assertEqual(m["baza_w_kopii"]["adres_w_archiwum"], application.DB_ARCNAME)
+        self.assertGreater(m["baza_w_kopii"]["rozmiar_bajtow"], 0)
+
+    def test_gitignore_jest_w_kopii(self):
+        """Bez .gitignore po odtworzeniu instance/ i dist/ trafilyby do Gita."""
+        _, z = self.pobierz()
+        self.assertIn(".gitignore", z.namelist())
+        self.assertIn("instance/", z.read(".gitignore").decode("utf-8"))
+
+    def test_brak_duplikatu_bazy_w_archiwum(self):
+        _, z = self.pobierz()
+        bazy = [n for n in z.namelist() if n.endswith(".sqlite3")]
+        self.assertEqual(bazy, [application.DB_ARCNAME])
 
 
 class TestNazwyPlikowOddania(unittest.TestCase):

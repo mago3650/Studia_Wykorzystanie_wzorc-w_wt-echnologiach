@@ -862,18 +862,39 @@ def panel_export():
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for sciezka in iteruj_pliki_projektu():
             zf.write(sciezka, os.path.relpath(sciezka, config.BASE_DIR))
+        baza_dolaczona = dolacz_baze(zf)
+        manifest["baza_w_kopii"] = {
+            "dolaczona": baza_dolaczona,
+            "adres_w_archiwum": DB_ARCNAME if baza_dolaczona else None,
+            "rozmiar_bajtow": os.path.getsize(config.DB_PATH) if baza_dolaczona else 0,
+        }
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
         zf.writestr("JAK_ODTWORZYC.txt", instrukcja_odtworzenia(nazwa, conn))
     buf.seek(0)
+    if not baza_dolaczona:
+        # Kopia bez bazy nie spelnia instrukcji 5.3 - mowimy o tym wprost.
+        flash(
+            f"Utworzono {nazwa}, ale BEZ bazy danych (nie znaleziono {config.DB_PATH}). "
+            "Taka kopia nie zawiera stron ani warsztatów – otwórz witrynę jeszcze raz "
+            "i pobierz ZIP ponownie.", "error")
+    else:
+        flash(f"Utworzono kopię {nazwa} z bazą danych (zapisana także w dist/).", "ok")
     os.makedirs(config.DIST_DIR, exist_ok=True)
     with open(os.path.join(config.DIST_DIR, nazwa), "wb") as fh:
         fh.write(buf.getvalue())
-    flash(f"Utworzono kopię {nazwa} (zapisana także w dist/).", "ok")
     return send_file(buf, mimetype="application/zip", as_attachment=True, download_name=nazwa)
 
 
 EXCLUDE_DIRS = {".git", ".venv", "__pycache__", "dist", "node_modules", ".idea", ".vscode"}
 EXCLUDE_EXT = {".pyc", ".zip", ".png", ".jpg", ".sqlite3-journal"}
+# Pliki kropkowe naleza do projektu i warto je miec w kopii (bez nich po
+# odtworzeniu instance/ i dist/ trafilyby do Gita).
+DOPUSCZONE_KROPKOWE = {".gitignore"}
+
+# Baza zawsze trafia do archiwum pod tym samym, stalym adresem - niezaleznie od
+# tego, gdzie fizycznie lezy config.DB_PATH. Dzieki temu kopia ZIP jest pelna
+# nawet wtedy, gdy baza jest poza katalogiem projektu.
+DB_ARCNAME = os.path.join("instance", "lab01.sqlite3")
 
 
 def iteruj_pliki_projektu():
@@ -881,9 +902,29 @@ def iteruj_pliki_projektu():
         dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
         for name in sorted(files):
             ext = os.path.splitext(name)[1].lower()
-            if ext in EXCLUDE_EXT or name.startswith("."):
+            if ext in EXCLUDE_EXT:
                 continue
-            yield os.path.join(root, name)
+            if name.startswith(".") and name not in DOPUSCZONE_KROPKOWE:
+                continue
+            sciezka = os.path.join(root, name)
+            # Baze dolaczamy osobno (zob. dolacz_baze), zeby nie zalezec od jej
+            # polozenia na dysku i nie wpisac jej do archiwum dwa razy.
+            if os.path.abspath(sciezka) == os.path.abspath(config.DB_PATH):
+                continue
+            yield sciezka
+
+
+def dolacz_baze(zf):
+    """Wklada biezaca baze do archiwum pod stalym adresem DB_ARCNAME.
+
+    Zwraca True, gdy baza trafila do kopii. Bez tego kopia ZIP moglaby byc
+    niepelna: instrukcja 5.3 wymaga, zeby pobrany ZIP zawieral strony, szkic
+    planu oraz wlasny warsztat - a to wszystko jest wlasnie w bazie.
+    """
+    if not os.path.exists(config.DB_PATH):
+        return False
+    zf.write(config.DB_PATH, DB_ARCNAME)
+    return True
 
 
 def instrukcja_odtworzenia(nazwa, conn=None):
