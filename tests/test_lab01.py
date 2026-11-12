@@ -897,6 +897,36 @@ class TestSpojnoscNazwPlikow(BazaTestu):
             conn.close()
         self.assertIn("Autorzy:", plan["content"])
 
+    def test_podpis_w_planie_pelny_a_nazwy_plikow_same_nazwiska(self):
+        """Plan ma imie i numer albumu, nazwy plikow tylko nazwisko.
+
+        Pkt 1.1 wymaga, zeby szkic planu zawieral autorow, a instrukcja 5.4
+        okresla nazwe kopii jako LAB01_<Nazwisko>.zip - numer albumu w nazwie
+        pliku bylby odstepstwem od tego zapisu. Te dwie rzeczy sa wiec
+        rozlaczne: AUTORZY_PLANU do planu, NAZWISKA do nazw plikow.
+        """
+        conn = db.connect_direct()
+        try:
+            conn.execute("UPDATE settings SET value = '' WHERE key = 'submitter'")
+            conn.commit()
+            plan = db.page_by_slug(conn, "plan-projektu-lab01")
+        finally:
+            conn.close()
+
+        for autor in config.AUTORZY_PLANU:
+            self.assertIn(autor, plan["content"],
+                          "szkic planu nie zawiera podpisu z AUTORZY_PLANU")
+
+        nazwy = (application.nazwa_zip(None),) + application.nazwy_png(None)
+        numery = re.findall(r"\d{4,}", " ".join(config.AUTORZY_PLANU))
+        self.assertTrue(numery, "test zaklada numer albumu w AUTORZY_PLANU")
+        for nazwa in nazwy:
+            for nazwisko in config.NAZWISKA:
+                self.assertIn(nazwisko, nazwa)
+            for numer in numery:
+                self.assertNotIn(numer, nazwa,
+                                 "numer albumu nie nalezy do nazwy pliku")
+
     def test_nazwiska_z_pustym_ustawieniem_biora_sie_z_config(self):
         """Gdy ustawienie submitter jest puste, obowiazuje config.NAZWISKA."""
         conn = db.connect_direct()
