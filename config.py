@@ -4,8 +4,8 @@ NAZWISKA i AUTORZY_PLANU to jedyne miejsca, ktore trzeba uzupelnic wlasnymi
 danymi przed oddaniem pracy.
 
 NAZWISKA (same nazwiska, bez imion) wplywa na:
-  * nazwe pliku ZIP (LAB01_<Nazwisko>.zip) generowanego przez /panel/eksport,
-  * nazwy obrazow PNG podane na stronie /panel/zrzuty.
+  * nazwe pliku ZIP (LAB01_<Nazwisko>.zip),
+  * nazwy obrazow PNG (LAB01_<Nazwisko>_01.png i _02.png).
 W pracy w parze wpisz oba nazwiska, np. ("Kowalska", "Nowak").
 
 AUTORZY_PLANU to pelny podpis pod szkicem "Plan projektu LAB01" - tu jest
@@ -31,7 +31,6 @@ import secrets
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 DB_PATH = os.path.join(INSTANCE_DIR, "lab01.sqlite3")
-DIST_DIR = os.path.join(BASE_DIR, "dist")
 
 NAZWA_WITRYNY = "Klub Praktycznych Umiejętności"
 JEZYK = "pl_PL"

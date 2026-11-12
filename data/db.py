@@ -66,7 +66,6 @@ DEFAULT_SETTINGS = {
     "front_page_id": "",
     "posts_page_id": "",          # pole "Strona z wpisami" pozostaje puste
     "show_on_front": "page",      # statyczna strona glowna
-    "submitter": "-".join(config.NAZWISKA),
 }
 
 

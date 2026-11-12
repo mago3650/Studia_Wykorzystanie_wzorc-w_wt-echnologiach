@@ -232,7 +232,7 @@ class TestRole(BazaTestu):
         c.post("/panel/logowanie", data={
             "username": config.EDITOR_USER, "password": config.EDITOR_PASSWORD})
         for url in ("/panel", "/panel/strony", "/panel/warsztaty",
-                    "/panel/nawigacja", "/panel/kontrola", "/panel/zrzuty",
+                    "/panel/nawigacja", "/panel/kontrola",
                     "/panel/strony/dodaj", "/panel/warsztaty/dodaj"):
             with self.subTest(url=url):
                 self.assertEqual(c.get(url).status_code, 200)
@@ -266,7 +266,8 @@ class TestRole(BazaTestu):
         r = c.get("/panel", follow_redirects=False)
         self.assertEqual(r.status_code, 302)
         self.assertIn("/panel/logowanie", r.headers["Location"])
-        self.assertEqual(c.get("/panel/eksport", follow_redirects=False).status_code, 302)
+        self.assertEqual(c.get("/panel/ustawienia/ogolne",
+                               follow_redirects=False).status_code, 302)
 
     def test_zle_haslo_odrzucone(self):
         c = self.app.test_client()
@@ -317,7 +318,7 @@ class TestUstawienia(BazaTestu):
     def test_zapis_ustawien_ogolnych(self):
         self.client.post("/panel/ustawienia/ogolne", data={
             "site_title": "Klub Testowy", "language": "pl_PL",
-            "timezone": "Europe/Warsaw", "submitter": "Kowalska-Nowak"})
+            "timezone": "Europe/Warsaw"})
         html = self.client.get("/").get_data(as_text=True)
         self.assertIn("Klub Testowy", html)
 
@@ -590,227 +591,6 @@ class TestSanityzator(unittest.TestCase):
         self.assertNotIn("<details", clean_html("<details><p>x</p></details>"))
 
 
-class TestEksportZip(BazaTestu):
-    def pobierz(self):
-        r = self.client.get("/panel/eksport")
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.mimetype, "application/zip")
-        return r, zipfile.ZipFile(io.BytesIO(r.data))
-
-    def test_nazwa_pliku(self):
-        r, _ = self.pobierz()
-        self.assertIn("LAB01_", r.headers["Content-Disposition"])
-        self.assertIn(".zip", r.headers["Content-Disposition"])
-
-    def test_zawartosc_kopii(self):
-        _, z = self.pobierz()
-        nazwy = z.namelist()
-        for plik in ("app.py", "config.py", "sanitizer.py", "run.py", "README.md",
-                     "requirements.txt", "templates/base.html",
-                     "templates/warsztaty.html", "static/style.css",
-                     "instance/lab01.sqlite3", "manifest.json", "JAK_ODTWORZYC.txt"):
-            with self.subTest(plik=plik):
-                self.assertIn(plik, nazwy)
-
-    def test_manifest_opisuje_cala_witryne(self):
-        _, z = self.pobierz()
-        m = json.loads(z.read("manifest.json"))
-        self.assertEqual(len(m["strony"]), 5)
-        self.assertIn("plan-projektu-lab01", [s["slug"] for s in m["strony"]])
-        self.assertEqual(len(m["warsztaty"]), 2)
-        self.assertTrue(WYMAGANE_MENU.issubset({i["url"] for i in m["menu"]}))
-        self.assertTrue(all(w["ok"] for w in m["kontrola_wymagan"]))
-        self.assertIn({"username": config.EDITOR_USER, "email": "redaktor@example.com",
-                       "role": "Redaktor", "email_enabled": False}, m["uzytkownicy"])
-
-    def test_manifest_nie_zawiera_haszy_hasel(self):
-        _, z = self.pobierz()
-        for wpis in z.namelist():
-            if wpis.endswith(".json"):
-                self.assertNotIn("pbkdf2", z.read(wpis).decode("utf-8", "ignore"))
-                self.assertNotIn("password_hash", z.read(wpis).decode("utf-8", "ignore"))
-
-    def test_brak_srodowiska_i_artyfaktow_w_zip(self):
-        _, z = self.pobierz()
-        for nazwa in z.namelist():
-            self.assertFalse(nazwa.startswith(".venv/"), nazwa)
-            self.assertFalse(nazwa.startswith(".git/"), nazwa)
-            self.assertFalse(nazwa.startswith("dist/"), nazwa)
-            self.assertNotIn("__pycache__", nazwa)
-
-    def test_baza_dolaczona_nawet_gdy_lezy_poza_katalogiem(self):
-        """Regresja: kopia ZIP byla niepelna, gdy bazy nie znalazl spacer po katalogu.
-
-        Testy celowo trzymaja baze w katalogu tymczasowym (poza BASE_DIR), czyli
-        dokladnie tak, jak wyglada swieze srodowisko bez instance/ - stary kod
-        wysylal wtedy ZIP bez bazy, a instrukcja 5.3 wymaga, zeby kopia zawierala
-        strony, szkic planu i wlasny warsztat.
-        """
-        self.assertFalse(
-            os.path.abspath(config.DB_PATH).startswith(
-                os.path.abspath(config.BASE_DIR) + os.sep),
-            "zalozenie testu: baza musi lezec poza katalogiem projektu")
-        _, z = self.pobierz()
-        self.assertIn(application.DB_ARCNAME, z.namelist())
-        self.assertGreater(z.getinfo(application.DB_ARCNAME).file_size, 0)
-
-    def test_baza_z_kopii_daje_sie_otworzyc_i_ma_cala_tresc(self):
-        """Mocniejsze niz sama obecnosc pliku: baza z ZIP musi byc uzywalna."""
-        _, z = self.pobierz()
-        sciezka = os.path.join(_TMP, "baza_z_kopii.sqlite3")
-        with open(sciezka, "wb") as fh:
-            fh.write(z.read(application.DB_ARCNAME))
-        conn = sqlite3.connect(sciezka)
-        try:
-            conn.row_factory = sqlite3.Row
-            strony = conn.execute("SELECT * FROM pages").fetchall()
-            self.assertEqual(len(strony), 5)
-            self.assertIn("plan-projektu-lab01", [s["slug"] for s in strony])
-            self.assertEqual(
-                [s["status"] for s in strony if s["slug"] == "plan-projektu-lab01"], ["draft"])
-            self.assertEqual(len(conn.execute("SELECT * FROM workshops").fetchall()), 2)
-            self.assertTrue(
-                WYMAGANE_MENU.issubset(
-                    {r["url"] for r in conn.execute("SELECT * FROM menu_items")}))
-            self.assertEqual(len(conn.execute("SELECT * FROM users").fetchall()), 2)
-            self.assertEqual(
-                conn.execute("SELECT value FROM settings WHERE key='site_title'"
-                             ).fetchone()["value"],
-                config.NAZWA_WITRYNY)
-        finally:
-            conn.close()
-            os.remove(sciezka)
-
-    def test_manifest_zglosi_baze(self):
-        _, z = self.pobierz()
-        m = json.loads(z.read("manifest.json"))
-        self.assertIn("baza_w_kopii", m)
-        self.assertTrue(m["baza_w_kopii"]["dolaczona"])
-        self.assertEqual(m["baza_w_kopii"]["adres_w_archiwum"], application.DB_ARCNAME)
-        self.assertGreater(m["baza_w_kopii"]["rozmiar_bajtow"], 0)
-
-    def test_gitignore_jest_w_kopii(self):
-        """Bez .gitignore po odtworzeniu instance/ i dist/ trafilyby do Gita."""
-        _, z = self.pobierz()
-        self.assertIn(".gitignore", z.namelist())
-        self.assertIn("instance/", z.read(".gitignore").decode("utf-8"))
-
-    def test_brak_duplikatu_bazy_w_archiwum(self):
-        _, z = self.pobierz()
-        bazy = [n for n in z.namelist() if n.endswith(".sqlite3")]
-        self.assertEqual(bazy, [application.DB_ARCNAME])
-
-    def test_klucz_sesji_nie_trafia_do_kopii(self):
-        """Regresja bezpieczeństwa: instance/secret_key był w oddawanym ZIP-ie.
-
-        To klucz podpisywania sesji Flaska - kto go ma, może podrobić ciasteczko
-        sesji i wejść jako administrator_kpu bez hasła. Kopia jest oddawana przez
-        Teams i może być przekazywana dalej, więc sekret nie ma prawa się w niej
-        znaleźć.
-
-        Znacznik jest losowany w trakcie testu (uuid), bo ZIP zawiera także kod
-        źródłowy tego pliku - stały łańcuch trafiałby sam w siebie i test
-        wykrywałby "wyciek" we własnym źródle.
-        """
-        import uuid
-        znacznik = f"tajny-klucz-{uuid.uuid4().hex}"
-        katalog = os.path.join(config.BASE_DIR, "instance")
-        plik = os.path.join(katalog, "secret_key")
-        os.makedirs(katalog, exist_ok=True)
-        poprzednia = None
-        if os.path.exists(plik):
-            with open(plik, "r", encoding="utf-8") as fh:
-                poprzednia = fh.read()
-        with open(plik, "w", encoding="utf-8") as fh:
-            fh.write(znacznik)
-        try:
-            _, z = self.pobierz()
-            nazwy = z.namelist()
-            self.assertNotIn("instance/secret_key", nazwy)
-            self.assertFalse([n for n in nazwy if "secret_key" in n],
-                             "klucz sesji wyciekł do kopii ZIP")
-            for wpis in nazwy:
-                self.assertNotIn(znacznik, z.read(wpis).decode("utf-8", "ignore"),
-                                 f"zawartość klucza sesji znalezione w {wpis}")
-            # baza nadal ma być obecna - wykluczenie instance/ nie może jej zabrać
-            self.assertIn(application.DB_ARCNAME, nazwy)
-        finally:
-            if poprzednia is None:
-                os.remove(plik)
-            else:
-                with open(plik, "w", encoding="utf-8") as fh:
-                    fh.write(poprzednia)
-
-    def test_filtr_sekretow(self):
-        for nazwa in ("secret_key", ".env", "credentials", ".netrc",
-                      "serwer.pem", "klucz.key", "cert.p12", "produkcyjna.env"):
-            with self.subTest(nazwa=nazwa):
-                self.assertTrue(application.czy_to_sekret(nazwa))
-        for nazwa in ("app.py", "README.md", ".gitignore", "style.css",
-                      "lab01.sqlite3", "klawiatura.py"):
-            with self.subTest(nazwa=nazwa):
-                self.assertFalse(application.czy_to_sekret(nazwa))
-
-    def test_instance_wykluczony_ale_baza_dolaczona(self):
-        """Wykluczenie katalogu instance/ nie może zgubić bazy."""
-        self.assertIn("instance", application.EXCLUDE_DIRS)
-        _, z = self.pobierz()
-        nazwy = z.namelist()
-        self.assertEqual([n for n in nazwy if n.startswith("instance/")],
-                         [application.DB_ARCNAME])
-
-    def test_nazwy_wpisow_zip_bez_backslashy(self):
-        """Regresja Windows: specyfikacja ZIP wymaga "/", nie "\".
-
-        Na Windows os.path.relpath zwraca "templates\\base.html", więc wpis
-        nazywałby się dosłownie tak (jedna nazwa z backslashem) zamiast być
-        plikiem w katalogu templates/. Rozpakowanie takiej kopii daje
-        połamaną strukturę, a import z instrukcji 5.3 by nie zadziałał.
-        """
-        _, z = self.pobierz()
-        for nazwa in z.namelist():
-            self.assertNotIn("\\", nazwa, f"backslash w nazwie wpisu: {nazwa}")
-            self.assertFalse(nazwa.startswith("/"), f"ścieżka absolutna: {nazwa}")
-            self.assertNotRegex(nazwa, r"^[A-Za-z]:", f"ścieżka z dyskiem: {nazwa}")
-
-    def test_db_arcname_uzywa_ukosnikow(self):
-        """DB_ARCNAME nie może być z os.path.join - na Windows dałby backslash."""
-        self.assertEqual(application.DB_ARCNAME, "instance/lab01.sqlite3")
-        self.assertNotIn("\\", application.DB_ARCNAME)
-
-    def test_arcname_normalizuje_windowsowe_separatory(self):
-        oryginalny = os.path.relpath
-        try:
-            os.path.relpath = lambda p, b=None: "templates\\panel\\zrzuty.html"
-            self.assertEqual(application.arcname("dowolna"),
-                             "templates/panel/zrzuty.html")
-        finally:
-            os.path.relpath = oryginalny
-
-    def test_instrukcja_odtworzenia_ma_sciezki_windows(self):
-        """Plik JAK_ODTWORZYC.txt jedzie w oddawanym ZIP-ie - musi działać na Windows."""
-        _, z = self.pobierz()
-        txt = z.read("JAK_ODTWORZYC.txt").decode("utf-8")
-        self.assertIn(".venv\\Scripts\\python.exe", txt)
-        self.assertIn("Windows (PowerShell)", txt)
-        self.assertIn(".venv/bin/python", txt)  # wariant linuksowy też zostaje
-        self.assertNotIn(".venv/bin/pip install", txt.split("Linux / macOS")[0],
-                         "sekcja windowsowa nie może podawać ścieżki .venv/bin/")
-
-    def test_instrukcja_backslashe_sie_nie_gubia(self):
-        """`.venv\\Scripts` w surowym f-stringu: backslash ma być jeden, nie dwa.
-
-        Bez przedrostka r Python traktuje `\\S` i `\\p` jako niepoprawne
-        sekwencje eskejpu - dziś tylko ostrzega, w przyszłej wersji języka
-        będzie to błąd składni, a tekst instrukcji i tak by się zniekształcił.
-        """
-        _, z = self.pobierz()
-        txt = z.read("JAK_ODTWORZYC.txt").decode("utf-8")
-        self.assertNotIn("\\\\Scripts", txt, "podwójny backslash w ścieżce Windows")
-        self.assertIn(r"py -3 -m venv .venv", txt,
-                      "launcher `py` to obejście aliasu sklepu Microsoft Store")
-
-
 class TestNazwyPlikowOddania(unittest.TestCase):
     def test_zip_jedno_nazwisko(self):
         self.assertEqual(config.nazwa_pliku_zip(("Kowalska",)), "LAB01_Kowalska.zip")
@@ -827,122 +607,6 @@ class TestNazwyPlikowOddania(unittest.TestCase):
         png = config.nazwy_plikow_png(("Kowalska",))
         self.assertEqual(png[0], "LAB01_Kowalska_01.png")
         self.assertEqual(png[1], "LAB01_Kowalska_02.png")
-
-
-class TestSpojnoscNazwPlikow(BazaTestu):
-    """ZIP i PNG musza brac nazwiska z tego samego zrodla.
-
-    Regresja: nazwa ZIP brala sie z ustawien witryny, a nazwy PNG zawsze
-    z config.NAZWISKA - po zmianie autorow w panelu para dostawalaby
-    "LAB01_Kowalska-Nowak.zip" przy jednoczesnej podpowiedzi, ze zrzuty
-    maja sie nazywac "LAB01_Nazwisko_01.png".
-    """
-
-    def ustaw_autorow(self, submitter):
-        self.client.post("/panel/ustawienia/ogolne", data={
-            "site_title": config.NAZWA_WITRYNY, "language": "pl_PL",
-            "timezone": "Europe/Warsaw", "submitter": submitter})
-
-    def nazwa_zip_z_eksportu(self):
-        r = self.client.get("/panel/eksport")
-        self.assertEqual(r.status_code, 200)
-        nazwa = r.headers["Content-Disposition"].split("filename=")[-1].strip('"')
-        manifest = json.loads(zipfile.ZipFile(io.BytesIO(r.data)).read("manifest.json"))
-        return nazwa, manifest
-
-    def sprawdz_spojnosc(self, submitter, oczekiwany_czlon):
-        self.ustaw_autorow(submitter)
-        nazwa, manifest = self.nazwa_zip_z_eksportu()
-        kontrola = self.client.get("/panel/kontrola?format=json").get_json()
-        widok = self.client.get("/panel/zrzuty").get_data(as_text=True)
-
-        oczekiwany_zip = f"LAB01_{oczekiwany_czlon}.zip"
-        oczekiwane_png = [f"LAB01_{oczekiwany_czlon}_01.png",
-                          f"LAB01_{oczekiwany_czlon}_02.png"]
-
-        self.assertEqual(nazwa, oczekiwany_zip)
-        self.assertEqual(manifest["nazwa_pliku"], oczekiwany_zip)
-        self.assertEqual(kontrola["plik_zip"], oczekiwany_zip)
-        self.assertEqual(manifest["oczekiwane_pliki"][:2], oczekiwane_png)
-        self.assertEqual(kontrola["pliki_png"], oczekiwane_png)
-        for png in oczekiwane_png:
-            self.assertIn(png, widok, f"{png} brak w widoku /panel/zrzuty")
-        return kontrola
-
-    def test_placeholder(self):
-        k = self.sprawdz_spojnosc("Nazwisko", "Nazwisko")
-        self.assertEqual(k["nazwiska"], ["Nazwisko"])
-        self.assertIn("Nazwisko nie jest jeszcze uzupełnione",
-                      self.client.get("/panel/zrzuty").get_data(as_text=True))
-
-    def test_jedno_nazwisko(self):
-        k = self.sprawdz_spojnosc("Kowalska", "Kowalska")
-        self.assertEqual(k["nazwiska"], ["Kowalska"])
-        self.assertNotIn("Nazwisko nie jest jeszcze uzupełnione",
-                         self.client.get("/panel/zrzuty").get_data(as_text=True))
-        self.assertIn("Autorzy:", self.client.get("/panel/zrzuty").get_data(as_text=True))
-
-    def test_para(self):
-        """Instrukcja 5.4: w parze nazwy plikow zawieraja oba nazwiska."""
-        k = self.sprawdz_spojnosc("Kowalska-Nowak", "Kowalska-Nowak")
-        self.assertEqual(k["nazwiska"], ["Kowalska", "Nowak"])
-
-    def test_autorzy_w_szkicu_planu_po_zmianie(self):
-        """Szkic planu powstaje przy seedzie - nazwiska zmienia sie w config/panelu."""
-        self.ustaw_autorow("Kowalska-Nowak")
-        conn = db.connect_direct()
-        try:
-            plan = db.page_by_slug(conn, "plan-projektu-lab01")
-        finally:
-            conn.close()
-        self.assertIn("Autorzy:", plan["content"])
-
-    def test_podpis_w_planie_pelny_a_nazwy_plikow_same_nazwiska(self):
-        """Plan ma imie i numer albumu, nazwy plikow tylko nazwisko.
-
-        Pkt 1.1 wymaga, zeby szkic planu zawieral autorow, a instrukcja 5.4
-        okresla nazwe kopii jako LAB01_<Nazwisko>.zip - numer albumu w nazwie
-        pliku bylby odstepstwem od tego zapisu. Te dwie rzeczy sa wiec
-        rozlaczne: AUTORZY_PLANU do planu, NAZWISKA do nazw plikow.
-        """
-        conn = db.connect_direct()
-        try:
-            conn.execute("UPDATE settings SET value = '' WHERE key = 'submitter'")
-            conn.commit()
-            plan = db.page_by_slug(conn, "plan-projektu-lab01")
-        finally:
-            conn.close()
-
-        for autor in config.AUTORZY_PLANU:
-            self.assertIn(autor, plan["content"],
-                          "szkic planu nie zawiera podpisu z AUTORZY_PLANU")
-
-        nazwy = (application.nazwa_zip(None),) + application.nazwy_png(None)
-        numery = re.findall(r"\d{4,}", " ".join(config.AUTORZY_PLANU))
-        self.assertTrue(numery, "test zaklada numer albumu w AUTORZY_PLANU")
-        for nazwa in nazwy:
-            for nazwisko in config.NAZWISKA:
-                self.assertIn(nazwisko, nazwa)
-            for numer in numery:
-                self.assertNotIn(numer, nazwa,
-                                 "numer albumu nie nalezy do nazwy pliku")
-
-    def test_nazwiska_z_pustym_ustawieniem_biora_sie_z_config(self):
-        """Gdy ustawienie submitter jest puste, obowiazuje config.NAZWISKA."""
-        conn = db.connect_direct()
-        try:
-            conn.execute("UPDATE settings SET value = '' WHERE key = 'submitter'")
-            conn.commit()
-            self.assertEqual(application.nazwiska_autorow(conn),
-                             tuple(n for n in config.NAZWISKA if str(n).strip()))
-            self.assertEqual(application.nazwa_zip(conn),
-                             config.nazwa_pliku_zip(config.NAZWISKA))
-        finally:
-            conn.close()
-
-    def test_nazwiska_bez_polaczenia_z_baza(self):
-        self.assertEqual(application.nazwiska_autorow(None),
-                         tuple(n for n in config.NAZWISKA if str(n).strip()))
 
 
 class TestCzystoscKompilacji(unittest.TestCase):

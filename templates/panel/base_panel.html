@@ -14,7 +14,6 @@
     <a href="{{ url_for('panel_users') }}" class="{{ 'aktywna' if aktywna == 'uzytkownicy' }}">Użytkownicy</a>
     {% endif %}
     <a href="{{ url_for('panel_kontrola') }}" class="{{ 'aktywna' if aktywna == 'kontrola' }}">Kontrola wymagań</a>
-    <a href="{{ url_for('panel_screenshots') }}" class="{{ 'aktywna' if aktywna == 'zrzuty' }}">Zrzuty i ZIP</a>
     <hr style="border:0;border-top:1px solid var(--linia);margin:10px 0">
     <a href="{{ url_for('front_page') }}">← Zobacz witrynę</a>
     <form method="post" action="{{ url_for('panel_logout') }}">

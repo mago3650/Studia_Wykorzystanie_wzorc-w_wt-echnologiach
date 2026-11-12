@@ -20,11 +20,6 @@
     <p class="podpowiedz">Strefa nie przelicza godzin wpisanych ręcznie w tekście
       warsztatu – godziny podaje się słownie, np. „godzina 16.00”.</p>
 
-    <label for="submitter">Autorzy pracy (nazwiska w nazwach plików)</label>
-    <input type="text" id="submitter" name="submitter" value="{{ ustawienia.get('submitter') }}">
-    <p class="podpowiedz">Wpływa na nazwę kopii ZIP oraz nazwy obrazów PNG.
-      W parze oddziel nazwiska myślnikiem, np. <code>Kowalska-Nowak</code>.</p>
-
     <div class="rzad" style="margin-top:18px">
       <button type="submit">Zapisz zmiany</button>
       <a class="przycisk szary" href="{{ url_for('panel_reading') }}">Ustawienia / Czytanie →</a>

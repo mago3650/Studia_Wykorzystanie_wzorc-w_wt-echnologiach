@@ -11,16 +11,13 @@ Flask odpowiednik zadania z WordPress Playground:
 Start:  python run.py   (albo: flask --app app run --host 0.0.0.0 --debug)
 """
 
-import io
-import json
 import os
-import zipfile
 from datetime import datetime, timezone
 from functools import wraps
 
 from flask import (
     Flask, abort, flash, g, jsonify, redirect, render_template, request,
-    send_file, session, url_for,
+    session, url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -123,34 +120,6 @@ def is_editor():
 def is_admin():
     user = current_user()
     return bool(user and user["role"] in ROLE_ADMIN_ONLY)
-
-
-# --------------------------------------------------------------------------
-# Nazwy plikow oddania (ZIP i PNG)
-# --------------------------------------------------------------------------
-# Nazwiska biora sie z ustawien witryny (Panel -> Ustawienia -> Ogolne), a nie
-# wylacznie z config.py, zeby para mogla je zmienic bez edycji kodu. Wszystkie
-# miejsca, ktore pokazuja albo tworza nazwy plikow, korzystaja z tych samych
-# dwoch funkcji - inaczej ZIP i PNG rozjezdzalyby sie (ZIP mial nazwiska z bazy,
-# a PNG zawsze z config).
-
-def nazwiska_autorow(conn=None):
-    """Zwraca krotke nazwisk: z ustawien witryny, a awaryjnie z config.py."""
-    if conn is not None:
-        submitter = (db.get_setting(conn, "submitter") or "").strip()
-        if submitter:
-            return tuple(cz.strip() for cz in submitter.split("-") if cz.strip())
-    return tuple(n for n in config.NAZWISKA if str(n).strip())
-
-
-def nazwa_zip(conn=None):
-    """LAB01_Nazwisko.zip albo LAB01_Nazwisko1-Nazwisko2.zip w pracy w parze."""
-    return config.nazwa_pliku_zip(nazwiska_autorow(conn))
-
-
-def nazwy_png(conn=None):
-    """(LAB01_Nazwisko_01.png, _02.png, _03.png) - trzeci kadr jest opcjonalny."""
-    return config.nazwy_plikow_png(nazwiska_autorow(conn))
 
 
 app.jinja_env.tests["editor"] = lambda _: is_editor()
@@ -313,7 +282,8 @@ def sprawdz_wymagania(conn):
          "ustawienie konta ćwiczeniowego"),
         ("Pełny ZIP i czytelne obrazy PNG (2 pkt)",
          True,
-         f"ZIP: {nazwa_zip(conn)}; PNG: " + ", ".join(nazwy_png(conn)[:2])),
+         f"ZIP: {config.nazwa_pliku_zip(config.NAZWISKA)}; PNG: "
+         + ", ".join(config.nazwy_plikow_png(config.NAZWISKA)[:2])),
     ]
     return [{"opis": opis, "ok": bool(ok), "szczegoly": detale} for opis, ok, detale in checks]
 
@@ -327,9 +297,9 @@ def panel_kontrola():
         return jsonify({
             "wyniki": wyniki,
             "zaliczone": all(w["ok"] for w in wyniki),
-            "plik_zip": nazwa_zip(conn),
-            "pliki_png": list(nazwy_png(conn)[:2]),
-            "nazwiska": list(nazwiska_autorow(conn)),
+            "plik_zip": config.nazwa_pliku_zip(config.NAZWISKA),
+            "pliki_png": list(config.nazwy_plikow_png(config.NAZWISKA)[:2]),
+            "nazwiska": [n for n in config.NAZWISKA if str(n).strip()],
         })
     return render_template("panel/kontrola.html", aktywna="kontrola", wyniki=wyniki)
 
@@ -343,7 +313,7 @@ def panel_kontrola():
 def panel_general():
     conn = db.get_db()
     if request.method == "POST":
-        for key in ("site_title", "language", "timezone", "submitter"):
+        for key in ("site_title", "language", "timezone"):
             value = (request.form.get(key) or "").strip()
             if value:
                 conn.execute(
@@ -832,187 +802,8 @@ def panel_user_edit(user_id):
 
 
 # --------------------------------------------------------------------------
-# Panel: eksport ZIP, zrzuty ekranu, reset
+# Panel: reset danych
 # --------------------------------------------------------------------------
-
-@app.route("/panel/eksport")
-@login_required()
-def panel_export():
-    """Pelna kopia projektu (odpowiednik Export / Download as .zip)."""
-    conn = db.get_db()
-    conn.commit()
-    nazwa = nazwa_zip(conn)
-    manifest = {
-        "projekt": "LAB01 Witryna i nawigacja",
-        "wygenerowano": now(),
-        "nazwa_pliku": nazwa,
-        "ustawienia": db.get_settings(conn),
-        "strony": [dict(r) for r in conn.execute("SELECT * FROM pages ORDER BY id")],
-        "warsztaty": [dict(r) for r in conn.execute("SELECT * FROM workshops ORDER BY sort_order")],
-        "menu": [dict(r) for r in conn.execute("SELECT * FROM menu_items ORDER BY sort_order")],
-        "uzytkownicy": [
-            {"username": r["username"], "email": r["email"], "role": ROLE_LABEL[r["role"]],
-             "email_enabled": bool(r["email_enabled"])}
-            for r in conn.execute("SELECT * FROM users ORDER BY id")
-        ],
-        "kontrola_wymagan": sprawdz_wymagania(conn),
-        "oczekiwane_pliki": list(nazwy_png(conn)),
-    }
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        for sciezka in iteruj_pliki_projektu():
-            zf.write(sciezka, arcname(sciezka))
-        baza_dolaczona = dolacz_baze(zf)
-        manifest["baza_w_kopii"] = {
-            "dolaczona": baza_dolaczona,
-            "adres_w_archiwum": DB_ARCNAME if baza_dolaczona else None,
-            "rozmiar_bajtow": os.path.getsize(config.DB_PATH) if baza_dolaczona else 0,
-        }
-        zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-        zf.writestr("JAK_ODTWORZYC.txt", instrukcja_odtworzenia(nazwa, conn))
-    buf.seek(0)
-    if not baza_dolaczona:
-        # Kopia bez bazy nie spelnia instrukcji 5.3 - mowimy o tym wprost.
-        flash(
-            f"Utworzono {nazwa}, ale BEZ bazy danych (nie znaleziono {config.DB_PATH}). "
-            "Taka kopia nie zawiera stron ani warsztatów – otwórz witrynę jeszcze raz "
-            "i pobierz ZIP ponownie.", "error")
-    else:
-        flash(f"Utworzono kopię {nazwa} z bazą danych (zapisana także w dist/).", "ok")
-    os.makedirs(config.DIST_DIR, exist_ok=True)
-    with open(os.path.join(config.DIST_DIR, nazwa), "wb") as fh:
-        fh.write(buf.getvalue())
-    return send_file(buf, mimetype="application/zip", as_attachment=True, download_name=nazwa)
-
-
-# "instance" jest wykluczony celowo: spacer po tym katalogu wciagal do kopii
-# klucz podpisywania sesji (instance/secret_key), czyli pozwalal podrobic sesje
-# administratora kazdemu, kto dostanie oddany ZIP. Trafia tam takze baza, ktora
-# dolaczamy osobno i jawnie (zob. dolacz_baze) - dzieki temu w archiwum nie ma
-# ani sekretow, ani dwoch wpisow o tej samej nazwie.
-EXCLUDE_DIRS = {".git", ".venv", "__pycache__", "dist", "instance",
-                "node_modules", ".idea", ".vscode"}
-EXCLUDE_EXT = {".pyc", ".zip", ".png", ".jpg", ".sqlite3-journal"}
-# Pliki kropkowe naleza do projektu i warto je miec w kopii (bez nich po
-# odtworzeniu instance/ i dist/ trafilyby do Gita).
-DOPUSCZONE_KROPKOWE = {".gitignore"}
-
-# Sekrety, ktore nigdy nie moga trafic do oddawanej kopii.
-def czy_to_sekret(nazwa):
-    """Czy plik wyglada na sekret, ktory nie powinien znalezc sie w ZIP-ie.
-
-    Kopia jest oddawana przez Teams i moze byc dalej przekazywana, wiec nie
-    wolno w niej umieszczac materialow pozwalajacych podrobic sesje albo
-    odczytac hasla.
-    """
-    mala = nazwa.lower()
-    if mala in ("secret_key", "credentials", ".env", ".netrc", ".git-credentials"):
-        return True
-    return mala.endswith((".pem", ".key", ".p12", ".pfx", ".env"))
-
-# Baza zawsze trafia do archiwum pod tym samym, stalym adresem - niezaleznie od
-# tego, gdzie fizycznie lezy config.DB_PATH. Dzieki temu kopia ZIP jest pelna
-# nawet wtedy, gdy baza jest poza katalogiem projektu.
-# Nazwy wpisow w archiwum ZIP zawsze przez "/", nigdy przez os.path.join:
-# specyfikacja ZIP wymaga slashy, a na Windows os.path.join dalby
-# "instance\lab01.sqlite3" - czyli JEDNA nazwe pliku z backslashem zamiast
-# katalogu instance/ z plikiem. Taka kopia rozpakowuje sie niepoprawnie.
-DB_ARCNAME = "instance/lab01.sqlite3"
-
-
-def arcname(sciezka):
-    """Sciezka dyskowa -> nazwa wpisu w archiwum (zawsze z ukośnikami)."""
-    wzgledna = os.path.relpath(sciezka, config.BASE_DIR)
-    return wzgledna.replace(os.sep, "/").replace("\\", "/")
-
-
-def iteruj_pliki_projektu():
-    for root, dirs, files in os.walk(config.BASE_DIR):
-        dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
-        for name in sorted(files):
-            ext = os.path.splitext(name)[1].lower()
-            if ext in EXCLUDE_EXT:
-                continue
-            if name.startswith(".") and name not in DOPUSCZONE_KROPKOWE:
-                continue
-            if czy_to_sekret(name):
-                continue
-            sciezka = os.path.join(root, name)
-            # Baze dolaczamy osobno (zob. dolacz_baze), zeby nie zalezec od jej
-            # polozenia na dysku i nie wpisac jej do archiwum dwa razy.
-            if os.path.abspath(sciezka) == os.path.abspath(config.DB_PATH):
-                continue
-            yield sciezka
-
-
-def dolacz_baze(zf):
-    """Wklada biezaca baze do archiwum pod stalym adresem DB_ARCNAME.
-
-    Zwraca True, gdy baza trafila do kopii. Bez tego kopia ZIP moglaby byc
-    niepelna: instrukcja 5.3 wymaga, zeby pobrany ZIP zawieral strony, szkic
-    planu oraz wlasny warsztat - a to wszystko jest wlasnie w bazie.
-    """
-    if not os.path.exists(config.DB_PATH):
-        return False
-    zf.write(config.DB_PATH, DB_ARCNAME)
-    return True
-
-
-def instrukcja_odtworzenia(nazwa, conn=None):
-    png1, png2, _png3 = nazwy_png(conn)
-    return rf"""LAB01 - Witryna i nawigacja (Flask)
-Kopia: {nazwa}
-
-Odtworzenie witryny - Windows (PowerShell):
-  1. python -m venv .venv
-  2. .venv\Scripts\python.exe -m pip install -r requirements.txt
-  3. .venv\Scripts\python.exe run.py
-  4. Przegladarka: http://127.0.0.1:5000/
-
-Odtworzenie witryny - Windows (cmd):
-  1. python -m venv .venv
-  2. .venv\Scripts\pip.exe install -r requirements.txt
-  3. .venv\Scripts\python.exe run.py
-
-Odtworzenie witryny - Linux / macOS:
-  1. python3 -m venv .venv
-  2. .venv/bin/pip install -r requirements.txt
-  3. .venv/bin/python run.py
-
-Baza instance/lab01.sqlite3 tworzy sie i wypelnia automatycznie przy pierwszym
-uruchomieniu. W Windows pliki wykonywalne srodowiska sa w .venv\Scripts\,
-a nie w .venv/bin/ - to najczestsza przyczyna komunikatu "nie rozpoznano
-polecenia". Gdy samo "python" otwiera sklep Microsoft Store, utworz
-srodowisko przez launcher: py -3 -m venv .venv
-
-Konta cwiczeniowe (zapisane we wlasnej notatce, nie uzywac gdzie indziej):
-  Administrator: {config.ADMIN_USER} / {config.ADMIN_PASSWORD}
-  Redaktor:      {config.EDITOR_USER} / {config.EDITOR_PASSWORD}
-
-Do oddania w Teams (Zadania / LAB01):
-  {nazwa}
-  {png1} - Strona glowna z menu
-  {png2} - dwa warsztaty z rozwinietymi odpowiedziami
-
-Eksport treści w formacie XML (odpowiednik Narzędzia / Eksport) nie zastępuje
-tej kopii ZIP.
-"""
-
-
-@app.route("/panel/zrzuty")
-@login_required()
-def panel_screenshots():
-    conn = db.get_db()
-    png1, png2, png3 = nazwy_png(conn)
-    return render_template(
-        "panel/zrzuty.html",
-        aktywna="zrzuty",
-        png1=png1, png2=png2, png3=png3,
-        nazwa_zip=nazwa_zip(conn),
-        nazwiska=nazwiska_autorow(conn),
-        z_config=(db.get_setting(conn, "submitter") or "").strip() == "",
-    )
-
 
 @app.route("/panel/reset", methods=["POST"])
 @login_required(ROLE_ADMIN_ONLY)
