@@ -16,7 +16,9 @@ from data import db
 
 NOW = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
-AUTORZY = ", ".join(config.NAZWISKA) if config.NAZWISKA else "Nazwisko"
+AUTORZY = ", ".join(
+    getattr(config, "AUTORZY_PLANU", ()) or config.NAZWISKA
+) or "Nazwisko"
 
 # --- 1. Cztery publikowane strony (tabela z sekcji 2 instrukcji) ---------------
 

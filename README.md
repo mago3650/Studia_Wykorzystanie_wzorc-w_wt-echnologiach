@@ -1,5 +1,7 @@
 # LAB01 – Witryna i nawigacja (Klub Praktycznych Umiejętności)
 
+**Autor:** Marcin Gospodarczyk, nr albumu 124781 · Studia zaoczne
+
 Realizacja zadania **LAB01** (prowadzący: Krzysztof Wołk, 15 punktów) w technologii
 **Flask + SQLite** zamiast WordPress Playground. Witryna ma cztery opublikowane strony,
 ręczne menu, dwa kompletne warsztaty z rozwijanymi sekcjami `details / summary / p`,
@@ -59,8 +61,10 @@ Witryna: <http://127.0.0.1:5000/> · Panel: <http://127.0.0.1:5000/panel>
 Baza `instance/lab01.sqlite3` tworzy się i wypełnia **automatycznie** przy pierwszym
 uruchomieniu – odpowiednik tego, jak Playground sam przygotowuje PHP i bazę SQLite.
 
-> Przed oddaniem pracy wpisz własne nazwisko(a) w `config.py` → `NAZWISKA`.
-> Wpływa to na autorów w szkicu planu oraz na nazwy plików ZIP i PNG.
+> Dane autora są już wpisane w `config.py`: `NAZWISKA = ("Gospodarczyk",)` nadaje
+> nazwy plików ZIP i PNG, a `AUTORZY_PLANU` – podpis w szkicu planu, razem
+> z imieniem i numerem albumu. Przy pracy w parze dopisz drugie nazwisko do
+> `NAZWISKA` i drugą osobę do `AUTORZY_PLANU`.
 
 ### Konta ćwiczeniowe
 
@@ -78,14 +82,14 @@ i **nie używaj w innych usługach**. Wysyłanie e-mail jest w witrynie wyłącz
 
 ```
 app.py                  trasy witryny i panelu, role, kontrola wymagań, eksport ZIP
-config.py               NAZWISKA (uzupełnij!), nazwy plików ZIP/PNG, konta, strefa
+config.py               NAZWISKA i AUTORZY_PLANU, nazwy plików ZIP/PNG, konta
 sanitizer.py            biała lista znaczników – odpowiednik bloku „Własny HTML”
 run.py                  punkt startowy
 data/db.py              schemat i odczyty SQLite
 data/seed.py            dane początkowe przepisane z tabeli w instrukcji
 templates/              strona publiczna + panel
 static/style.css        wygląd witryny
-tests/test_lab01.py     85 testów regresyjnych (stdlib unittest)
+tests/test_lab01.py     86 testów regresyjnych (stdlib unittest)
 instance/               baza SQLite (poza Git)
 dist/                   pobrane kopie ZIP (poza Git)
 ```
@@ -102,7 +106,7 @@ dist/                   pobrane kopie ZIP (poza Git)
 | `/panel`                 | Pulpit z automatyczną kontrolą wymagań       |
 | `/panel/kontrola`        | Rubryka „Co jest oceniane” – stan na żywo    |
 | `/panel/zrzuty`          | Instrukcja PNG + przycisk pobrania ZIP       |
-| `/panel/eksport`         | Pełna kopia `LAB01_Nazwisko.zip`             |
+| `/panel/eksport`         | Pełna kopia `LAB01_Gospodarczyk.zip`         |
 
 Szkic **„Plan projektu LAB01”** jest zapisany, ale nieopublikowany: nie ma go w menu,
 a jego adres zwraca 404 – dokładnie jak w instrukcji (pkt 1.4).
@@ -151,12 +155,12 @@ i przekierowaniem – na LAB03 konta zostaną użyte w krótkim obiegu publikacj
 ## Oddanie pracy (sekcja 5 instrukcji)
 
 1. **Zrzuty ekranu** – skrót `Windows`+`Shift`+`S`:
-   - `LAB01_Nazwisko_01.png` – Strona główna (`/`) z widocznym menu i tekstem
+   - `LAB01_Gospodarczyk_01.png` – Strona główna (`/`) z widocznym menu i tekstem
      „Zobacz warsztaty”,
-   - `LAB01_Nazwisko_02.png` – `/warsztaty?rozwiniety=1`, czyli dwa warsztaty
+   - `LAB01_Gospodarczyk_02.png` – `/warsztaty?rozwiniety=1`, czyli dwa warsztaty
      z datą, godziną, miejscem, opisem i **rozwiniętymi** odpowiedziami,
-   - opcjonalnie `LAB01_Nazwisko_03.png`, gdy drugi widok nie mieści się czytelnie.
-2. **Pełna kopia** – Panel → Zrzuty i ZIP → pobierz `LAB01_Nazwisko.zip`.
+   - opcjonalnie `LAB01_Gospodarczyk_03.png`, gdy drugi widok nie mieści się czytelnie.
+2. **Pełna kopia** – Panel → Zrzuty i ZIP → pobierz `LAB01_Gospodarczyk.zip`.
    Eksport treści (XML) nie zastępuje tej kopii.
 3. **Sprawdzenie** – Panel → Kontrola wymagań: wszystkie pozycje na zielono.
 4. **Teams** – Zadania → LAB01 → dołącz ZIP i PNG → sprawdź podgląd → **Oddaj**.
@@ -184,7 +188,7 @@ nazwy i gotowe widoki, ale zrzutów za Ciebie nie zrobi.
 
 ## Testy
 
-85 testów regresyjnych na `unittest` z biblioteki standardowej – bez dodatkowych
+86 testów regresyjnych na `unittest` z biblioteki standardowej – bez dodatkowych
 zależności (`requirements.txt` nadal zawiera tylko Flask).
 
 Windows (PowerShell i cmd):

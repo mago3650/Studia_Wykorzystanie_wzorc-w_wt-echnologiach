@@ -1,16 +1,22 @@
 """Konfiguracja projektu LAB01.
 
-NAZWISKA to jedyne miejsce, ktore trzeba uzupelnic wlasnymi danymi przed oddaniem
-pracy. Wplywa ono na:
-  * autorow wpisanych w szkicu "Plan projektu LAB01",
+NAZWISKA i AUTORZY_PLANU to jedyne miejsca, ktore trzeba uzupelnic wlasnymi
+danymi przed oddaniem pracy.
+
+NAZWISKA (same nazwiska, bez imion) wplywa na:
   * nazwe pliku ZIP (LAB01_<Nazwisko>.zip) generowanego przez /panel/eksport,
   * nazwy obrazow PNG podane na stronie /panel/zrzuty.
-
 W pracy w parze wpisz oba nazwiska, np. ("Kowalska", "Nowak").
+
+AUTORZY_PLANU to pelny podpis pod szkicem "Plan projektu LAB01" - tu jest
+miejsce na imie i numer albumu, ktore nie powinny trafic do nazwy pliku.
 """
 
 # --- UZUPELNIJ WLASNYMI DANYMI ------------------------------------------------
-NAZWISKA = ("Nazwisko",)
+NAZWISKA = ("Gospodarczyk",)
+
+# Pelny podpis w szkicu planu projektu (pkt 1.1 instrukcji: plan zawiera autorow).
+AUTORZY_PLANU = ("Marcin Gospodarczyk, nr albumu 124781",)
 
 # Jedna wlasna potrzeba odbiorcy dopisana do planu (pkt 1.4 instrukcji).
 WLASNA_POTRZEBA_ODBIORCY = (
