@@ -12,11 +12,47 @@ jest w bazie, a nie na sztywno w szablonach.
 
 ## Uruchomienie
 
+**Windows (PowerShell)** — pliki wykonywalne środowiska są w `.venv\Scripts\`:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe run.py
+```
+
+**Windows (cmd):**
+
+```bat
+python -m venv .venv
+.venv\Scripts\pip.exe install -r requirements.txt
+.venv\Scripts\python.exe run.py
+```
+
+**Linux / macOS:**
+
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python run.py
 ```
+
+> Jeżeli na Windows samo `python` otwiera sklep Microsoft Store albo zgłasza, że
+> nie znaleziono polecenia, użyj launchera `py`, który instaluje się razem
+> z Pythonem: `py -3 -m venv .venv` — dalsze kroki bez zmian.
+
+Można też najpierw aktywować środowisko, a potem wołać samo `python`:
+
+| System | Aktywacja |
+| --- | --- |
+| Windows PowerShell | `.venv\Scripts\Activate.ps1` |
+| Windows cmd | `.venv\Scripts\activate.bat` |
+| Linux / macOS | `source .venv/bin/activate` |
+
+> Gdy PowerShell odmówi aktywacji (`...Activate.ps1 cannot be loaded because
+> running scripts is disabled`), to blokada polityki wykonywania skryptów, nie
+> błąd projektu. Najprościej ją obejść wołając interpreter pełną ścieżką, czyli
+> `.venv\Scripts\python.exe run.py` — aktywacja nie jest wtedy potrzebna.
+> Alternatywnie: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`.
 
 Witryna: <http://127.0.0.1:5000/> · Panel: <http://127.0.0.1:5000/panel>
 
@@ -49,7 +85,7 @@ data/db.py              schemat i odczyty SQLite
 data/seed.py            dane początkowe przepisane z tabeli w instrukcji
 templates/              strona publiczna + panel
 static/style.css        wygląd witryny
-tests/test_lab01.py     71 testów regresyjnych (stdlib unittest)
+tests/test_lab01.py     85 testów regresyjnych (stdlib unittest)
 instance/               baza SQLite (poza Git)
 dist/                   pobrane kopie ZIP (poza Git)
 ```
@@ -148,8 +184,16 @@ nazwy i gotowe widoki, ale zrzutów za Ciebie nie zrobi.
 
 ## Testy
 
-71 testów regresyjnych na `unittest` z biblioteki standardowej – bez dodatkowych
+85 testów regresyjnych na `unittest` z biblioteki standardowej – bez dodatkowych
 zależności (`requirements.txt` nadal zawiera tylko Flask).
+
+Windows (PowerShell i cmd):
+
+```powershell
+.venv\Scripts\python.exe -m unittest discover -s tests -t .
+```
+
+Linux / macOS:
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -t .

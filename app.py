@@ -861,7 +861,7 @@ def panel_export():
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for sciezka in iteruj_pliki_projektu():
-            zf.write(sciezka, os.path.relpath(sciezka, config.BASE_DIR))
+            zf.write(sciezka, arcname(sciezka))
         baza_dolaczona = dolacz_baze(zf)
         manifest["baza_w_kopii"] = {
             "dolaczona": baza_dolaczona,
@@ -913,7 +913,17 @@ def czy_to_sekret(nazwa):
 # Baza zawsze trafia do archiwum pod tym samym, stalym adresem - niezaleznie od
 # tego, gdzie fizycznie lezy config.DB_PATH. Dzieki temu kopia ZIP jest pelna
 # nawet wtedy, gdy baza jest poza katalogiem projektu.
-DB_ARCNAME = os.path.join("instance", "lab01.sqlite3")
+# Nazwy wpisow w archiwum ZIP zawsze przez "/", nigdy przez os.path.join:
+# specyfikacja ZIP wymaga slashy, a na Windows os.path.join dalby
+# "instance\lab01.sqlite3" - czyli JEDNA nazwe pliku z backslashem zamiast
+# katalogu instance/ z plikiem. Taka kopia rozpakowuje sie niepoprawnie.
+DB_ARCNAME = "instance/lab01.sqlite3"
+
+
+def arcname(sciezka):
+    """Sciezka dyskowa -> nazwa wpisu w archiwum (zawsze z ukośnikami)."""
+    wzgledna = os.path.relpath(sciezka, config.BASE_DIR)
+    return wzgledna.replace(os.sep, "/").replace("\\", "/")
 
 
 def iteruj_pliki_projektu():
@@ -950,14 +960,30 @@ def dolacz_baze(zf):
 
 def instrukcja_odtworzenia(nazwa, conn=None):
     png1, png2, _png3 = nazwy_png(conn)
-    return f"""LAB01 - Witryna i nawigacja (Flask)
+    return rf"""LAB01 - Witryna i nawigacja (Flask)
 Kopia: {nazwa}
 
-Odtworzenie witryny:
+Odtworzenie witryny - Windows (PowerShell):
+  1. python -m venv .venv
+  2. .venv\Scripts\python.exe -m pip install -r requirements.txt
+  3. .venv\Scripts\python.exe run.py
+  4. Przegladarka: http://127.0.0.1:5000/
+
+Odtworzenie witryny - Windows (cmd):
+  1. python -m venv .venv
+  2. .venv\Scripts\pip.exe install -r requirements.txt
+  3. .venv\Scripts\python.exe run.py
+
+Odtworzenie witryny - Linux / macOS:
   1. python3 -m venv .venv
   2. .venv/bin/pip install -r requirements.txt
-  3. .venv/bin/python run.py        (baza instance/lab01.sqlite3 tworzy sie sama)
-  4. Przegladarka: http://127.0.0.1:5000/
+  3. .venv/bin/python run.py
+
+Baza instance/lab01.sqlite3 tworzy sie i wypelnia automatycznie przy pierwszym
+uruchomieniu. W Windows pliki wykonywalne srodowiska sa w .venv\Scripts\,
+a nie w .venv/bin/ - to najczestsza przyczyna komunikatu "nie rozpoznano
+polecenia". Gdy samo "python" otwiera sklep Microsoft Store, utworz
+srodowisko przez launcher: py -3 -m venv .venv
 
 Konta cwiczeniowe (zapisane we wlasnej notatce, nie uzywac gdzie indziej):
   Administrator: {config.ADMIN_USER} / {config.ADMIN_PASSWORD}

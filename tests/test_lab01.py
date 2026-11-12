@@ -759,6 +759,57 @@ class TestEksportZip(BazaTestu):
         self.assertEqual([n for n in nazwy if n.startswith("instance/")],
                          [application.DB_ARCNAME])
 
+    def test_nazwy_wpisow_zip_bez_backslashy(self):
+        """Regresja Windows: specyfikacja ZIP wymaga "/", nie "\".
+
+        Na Windows os.path.relpath zwraca "templates\\base.html", więc wpis
+        nazywałby się dosłownie tak (jedna nazwa z backslashem) zamiast być
+        plikiem w katalogu templates/. Rozpakowanie takiej kopii daje
+        połamaną strukturę, a import z instrukcji 5.3 by nie zadziałał.
+        """
+        _, z = self.pobierz()
+        for nazwa in z.namelist():
+            self.assertNotIn("\\", nazwa, f"backslash w nazwie wpisu: {nazwa}")
+            self.assertFalse(nazwa.startswith("/"), f"ścieżka absolutna: {nazwa}")
+            self.assertNotRegex(nazwa, r"^[A-Za-z]:", f"ścieżka z dyskiem: {nazwa}")
+
+    def test_db_arcname_uzywa_ukosnikow(self):
+        """DB_ARCNAME nie może być z os.path.join - na Windows dałby backslash."""
+        self.assertEqual(application.DB_ARCNAME, "instance/lab01.sqlite3")
+        self.assertNotIn("\\", application.DB_ARCNAME)
+
+    def test_arcname_normalizuje_windowsowe_separatory(self):
+        oryginalny = os.path.relpath
+        try:
+            os.path.relpath = lambda p, b=None: "templates\\panel\\zrzuty.html"
+            self.assertEqual(application.arcname("dowolna"),
+                             "templates/panel/zrzuty.html")
+        finally:
+            os.path.relpath = oryginalny
+
+    def test_instrukcja_odtworzenia_ma_sciezki_windows(self):
+        """Plik JAK_ODTWORZYC.txt jedzie w oddawanym ZIP-ie - musi działać na Windows."""
+        _, z = self.pobierz()
+        txt = z.read("JAK_ODTWORZYC.txt").decode("utf-8")
+        self.assertIn(".venv\\Scripts\\python.exe", txt)
+        self.assertIn("Windows (PowerShell)", txt)
+        self.assertIn(".venv/bin/python", txt)  # wariant linuksowy też zostaje
+        self.assertNotIn(".venv/bin/pip install", txt.split("Linux / macOS")[0],
+                         "sekcja windowsowa nie może podawać ścieżki .venv/bin/")
+
+    def test_instrukcja_backslashe_sie_nie_gubia(self):
+        """`.venv\\Scripts` w surowym f-stringu: backslash ma być jeden, nie dwa.
+
+        Bez przedrostka r Python traktuje `\\S` i `\\p` jako niepoprawne
+        sekwencje eskejpu - dziś tylko ostrzega, w przyszłej wersji języka
+        będzie to błąd składni, a tekst instrukcji i tak by się zniekształcił.
+        """
+        _, z = self.pobierz()
+        txt = z.read("JAK_ODTWORZYC.txt").decode("utf-8")
+        self.assertNotIn("\\\\Scripts", txt, "podwójny backslash w ścieżce Windows")
+        self.assertIn(r"py -3 -m venv .venv", txt,
+                      "launcher `py` to obejście aliasu sklepu Microsoft Store")
+
 
 class TestNazwyPlikowOddania(unittest.TestCase):
     def test_zip_jedno_nazwisko(self):
@@ -862,6 +913,42 @@ class TestSpojnoscNazwPlikow(BazaTestu):
     def test_nazwiska_bez_polaczenia_z_baza(self):
         self.assertEqual(application.nazwiska_autorow(None),
                          tuple(n for n in config.NAZWISKA if str(n).strip()))
+
+
+class TestCzystoscKompilacji(unittest.TestCase):
+    """Kod nie może sypać ostrzeżeniami przy starcie.
+
+    Student uruchamia `python run.py` na czystym komputerze i ostrzeżenie
+    SyntaxWarning wygląda jak awaria projektu. Sprawdzamy wszystkie pliki
+    źródłowe, a nie tylko app.py, bo niepoprawna sekwencja eskejpu to błąd
+    składni w przyszłych wersjach Pythona.
+    """
+
+    PLIKI = ("app.py", "config.py", "run.py", "sanitizer.py",
+             "data/db.py", "data/seed.py", "tests/test_lab01.py")
+
+    def test_brak_ostrzezen_skladniowych(self):
+        """Kompilacja z `-W error` w osobnym procesie.
+
+        W procesie testów ostrzeżenie składni bywa tłumione przez rejestr
+        ostrzeżeń zaimportowanych modułów, więc sprawdzamy tak, jak zobaczy
+        to student: świeży interpreter, ostrzeżenia podniesione do błędów.
+        """
+        import subprocess
+
+        for nazwa in self.PLIKI:
+            sciezka = os.path.join(REPO_ROOT, *nazwa.split("/"))
+            with self.subTest(plik=nazwa):
+                self.assertTrue(os.path.exists(sciezka), f"brak pliku {nazwa}")
+                wynik = subprocess.run(
+                    [sys.executable, "-W", "error", "-m", "py_compile", sciezka],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(
+                    0, wynik.returncode,
+                    f"{nazwa}: kompilacja z -W error nie powiodła się\n"
+                    f"{wynik.stdout}{wynik.stderr}",
+                )
 
 
 def tearDownModule():
