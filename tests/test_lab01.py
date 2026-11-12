@@ -759,6 +759,44 @@ class TestEksportZip(BazaTestu):
         self.assertEqual([n for n in nazwy if n.startswith("instance/")],
                          [application.DB_ARCNAME])
 
+    def test_nazwy_wpisow_zip_bez_backslashy(self):
+        """Regresja Windows: specyfikacja ZIP wymaga "/", nie "\".
+
+        Na Windows os.path.relpath zwraca "templates\\base.html", więc wpis
+        nazywałby się dosłownie tak (jedna nazwa z backslashem) zamiast być
+        plikiem w katalogu templates/. Rozpakowanie takiej kopii daje
+        połamaną strukturę, a import z instrukcji 5.3 by nie zadziałał.
+        """
+        _, z = self.pobierz()
+        for nazwa in z.namelist():
+            self.assertNotIn("\\", nazwa, f"backslash w nazwie wpisu: {nazwa}")
+            self.assertFalse(nazwa.startswith("/"), f"ścieżka absolutna: {nazwa}")
+            self.assertNotRegex(nazwa, r"^[A-Za-z]:", f"ścieżka z dyskiem: {nazwa}")
+
+    def test_db_arcname_uzywa_ukosnikow(self):
+        """DB_ARCNAME nie może być z os.path.join - na Windows dałby backslash."""
+        self.assertEqual(application.DB_ARCNAME, "instance/lab01.sqlite3")
+        self.assertNotIn("\\", application.DB_ARCNAME)
+
+    def test_arcname_normalizuje_windowsowe_separatory(self):
+        oryginalny = os.path.relpath
+        try:
+            os.path.relpath = lambda p, b=None: "templates\\panel\\zrzuty.html"
+            self.assertEqual(application.arcname("dowolna"),
+                             "templates/panel/zrzuty.html")
+        finally:
+            os.path.relpath = oryginalny
+
+    def test_instrukcja_odtworzenia_ma_sciezki_windows(self):
+        """Plik JAK_ODTWORZYC.txt jedzie w oddawanym ZIP-ie - musi działać na Windows."""
+        _, z = self.pobierz()
+        txt = z.read("JAK_ODTWORZYC.txt").decode("utf-8")
+        self.assertIn(".venv\\Scripts\\python.exe", txt)
+        self.assertIn("Windows (PowerShell)", txt)
+        self.assertIn(".venv/bin/python", txt)  # wariant linuksowy też zostaje
+        self.assertNotIn(".venv/bin/pip install", txt.split("Linux / macOS")[0],
+                         "sekcja windowsowa nie może podawać ścieżki .venv/bin/")
+
 
 class TestNazwyPlikowOddania(unittest.TestCase):
     def test_zip_jedno_nazwisko(self):
