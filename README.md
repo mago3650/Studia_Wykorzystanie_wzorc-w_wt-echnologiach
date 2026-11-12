@@ -81,7 +81,7 @@ i **nie używaj w innych usługach**. Wysyłanie e-mail jest w witrynie wyłącz
 ## Co jest w środku
 
 ```
-app.py                  trasy witryny i panelu, role, kontrola wymagań, eksport ZIP
+app.py                  trasy witryny i panelu, role, kontrola wymagań
 config.py               NAZWISKA i AUTORZY_PLANU, nazwy plików ZIP/PNG, konta
 sanitizer.py            biała lista znaczników – odpowiednik bloku „Własny HTML”
 run.py                  punkt startowy
@@ -89,9 +89,8 @@ data/db.py              schemat i odczyty SQLite
 data/seed.py            dane początkowe przepisane z tabeli w instrukcji
 templates/              strona publiczna + panel
 static/style.css        wygląd witryny
-tests/test_lab01.py     86 testów regresyjnych (stdlib unittest)
+tests/test_lab01.py     61 testów regresyjnych (stdlib unittest)
 instance/               baza SQLite (poza Git)
-dist/                   pobrane kopie ZIP (poza Git)
 ```
 
 ## Adresy
@@ -105,8 +104,6 @@ dist/                   pobrane kopie ZIP (poza Git)
 | `/strona/kontakt`        | Kontakt                                      |
 | `/panel`                 | Pulpit z automatyczną kontrolą wymagań       |
 | `/panel/kontrola`        | Rubryka „Co jest oceniane” – stan na żywo    |
-| `/panel/zrzuty`          | Instrukcja PNG + przycisk pobrania ZIP       |
-| `/panel/eksport`         | Pełna kopia `LAB01_Gospodarczyk.zip`         |
 
 Szkic **„Plan projektu LAB01”** jest zapisany, ale nieopublikowany: nie ma go w menu,
 a jego adres zwraca 404 – dokładnie jak w instrukcji (pkt 1.4).
@@ -128,8 +125,8 @@ a jego adres zwraca 404 – dokładnie jak w instrukcji (pkt 1.4).
 | Ustawienia → Ogólne         | `/panel/ustawienia/ogolne` (nazwa, język, strefa)|
 | Ustawienia → Czytanie       | `/panel/ustawienia/czytanie` (statyczna strona główna, „Strona z wpisami” puste) |
 | Użytkownicy i role          | `/panel/uzytkownicy`, tabela `users`             |
-| Export → Download as .zip   | `/panel/eksport` → ZIP z kodem, bazą i `manifest.json` |
-| Import zip                  | rozpakuj i uruchom `run.py` (albo `data/seed.py --force`) |
+| Export → Download as .zip   | spakuj folder projektu, pomijając `.venv` i `instance` |
+| Import zip                  | rozpakuj i uruchom `run.py` – baza odtworzy się sama |
 
 ### Menu nawigacyjne
 
@@ -145,7 +142,7 @@ za menu.
 
 ### Role
 
-**Redaktor** publikuje i poprawia treść: Strony, Warsztaty, Nawigacja, eksport.
+**Redaktor** publikuje i poprawia treść: Strony, Warsztaty, Nawigacja.
 **Administrator** dodatkowo: Ustawienia witryny i Użytkownicy. Panel redaktora nie
 pokazuje nawet odnośników do tych sekcji, a wejście adresem kończy się komunikatem
 i przekierowaniem – na LAB03 konta zostaną użyte w krótkim obiegu publikacji.
@@ -160,12 +157,17 @@ i przekierowaniem – na LAB03 konta zostaną użyte w krótkim obiegu publikacj
    - `LAB01_Gospodarczyk_02.png` – `/warsztaty?rozwiniety=1`, czyli dwa warsztaty
      z datą, godziną, miejscem, opisem i **rozwiniętymi** odpowiedziami,
    - opcjonalnie `LAB01_Gospodarczyk_03.png`, gdy drugi widok nie mieści się czytelnie.
-2. **Pełna kopia** – Panel → Zrzuty i ZIP → pobierz `LAB01_Gospodarczyk.zip`.
-   Eksport treści (XML) nie zastępuje tej kopii.
+2. **Pełna kopia** – spakuj folder projektu do `LAB01_Gospodarczyk.zip`,
+   **pomijając `.venv` i `instance`**: `.venv` to kilkaset MB bibliotek, które
+   odbiorca i tak zainstaluje z `requirements.txt`, a w `instance` leży klucz
+   sesji, którego nie wolno nikomu przekazywać. Baza odtworzy się sama przy
+   pierwszym uruchomieniu rozpakowanego projektu.
+   W Eksploratorze Windows: zaznacz pliki projektu (bez `.venv` i `instance`) →
+   prawy przycisk → „Wyślij do” → „Folder skompresowany (zip)” → zmień nazwę.
 3. **Sprawdzenie** – Panel → Kontrola wymagań: wszystkie pozycje na zielono.
 4. **Teams** – Zadania → LAB01 → dołącz ZIP i PNG → sprawdź podgląd → **Oddaj**.
    Kopię zachowaj na LAB02. W parze nazwy plików mogą zawierać oba nazwiska
-   (`LAB01_Kowalska-Nowak.zip`) – ustaw to w `config.py` albo w Panel → Ustawienia.
+   (`LAB01_Kowalska-Nowak.zip`) – ustaw to w `config.py` → `NAZWISKA`.
 
 ## Rubryka oceniania – stan automatyczny
 
@@ -188,7 +190,7 @@ nazwy i gotowe widoki, ale zrzutów za Ciebie nie zrobi.
 
 ## Testy
 
-86 testów regresyjnych na `unittest` z biblioteki standardowej – bez dodatkowych
+61 testów regresyjnych na `unittest` z biblioteki standardowej – bez dodatkowych
 zależności (`requirements.txt` nadal zawiera tylko Flask).
 
 Windows (PowerShell i cmd):
@@ -216,9 +218,8 @@ nadpisują `instance/lab01.sqlite3` ani bieżącej treści witryny. Pokrywają:
 | Warsztaty | dodawanie, walidacja braków (data/godzina/miejsce), blok HTML bez `details` odrzucony, wieczorny termin własnego warsztatu |
 | Menu | poprawa adresu bez usuwania, ostrzeżenie gdy adres prowadzi donikąd, normalizacja adresu, przenoszenie, formularz edycji poza tabelą |
 | Sanityzator | `script`/`style`/`svg` usuwane z treścią, hrefy `javascript:`, atrybuty `on*`, komentarze, struktura `details` zachowana |
-| Eksport ZIP | nazwa, zawartość, `manifest.json`, brak haszy haseł, brak `.venv`/`.git`/`dist`/`__pycache__` |
 | Pliki oddania | nazwy ZIP i PNG dla wariantu jedno i dwa nazwiska |
-| Spójność nazw | ZIP, `manifest.json`, `/panel/kontrola` i `/panel/zrzuty` podają **te same** nazwy plików; ostrzeżenie, gdy nazwisko to wciąż wypełniacz |
+| Czystość kompilacji | wszystkie pliki źródłowe kompilują się z `-W error`, bez ostrzeżeń składni |
 
 Warto je uruchomić przed oddaniem pracy i po każdej zmianie na LAB02/LAB03.
 
