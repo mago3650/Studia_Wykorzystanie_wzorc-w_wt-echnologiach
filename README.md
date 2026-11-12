@@ -36,6 +36,10 @@ python3 -m venv .venv
 .venv/bin/python run.py
 ```
 
+> Jeżeli na Windows samo `python` otwiera sklep Microsoft Store albo zgłasza, że
+> nie znaleziono polecenia, użyj launchera `py`, który instaluje się razem
+> z Pythonem: `py -3 -m venv .venv` — dalsze kroki bez zmian.
+
 Można też najpierw aktywować środowisko, a potem wołać samo `python`:
 
 | System | Aktywacja |
@@ -81,7 +85,7 @@ data/db.py              schemat i odczyty SQLite
 data/seed.py            dane początkowe przepisane z tabeli w instrukcji
 templates/              strona publiczna + panel
 static/style.css        wygląd witryny
-tests/test_lab01.py     83 testy regresyjne (stdlib unittest)
+tests/test_lab01.py     85 testów regresyjnych (stdlib unittest)
 instance/               baza SQLite (poza Git)
 dist/                   pobrane kopie ZIP (poza Git)
 ```
@@ -180,10 +184,10 @@ nazwy i gotowe widoki, ale zrzutów za Ciebie nie zrobi.
 
 ## Testy
 
-83 testy regresyjne na `unittest` z biblioteki standardowej – bez dodatkowych
+85 testów regresyjnych na `unittest` z biblioteki standardowej – bez dodatkowych
 zależności (`requirements.txt` nadal zawiera tylko Flask).
 
-Windows (PowerShell):
+Windows (PowerShell i cmd):
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s tests -t .

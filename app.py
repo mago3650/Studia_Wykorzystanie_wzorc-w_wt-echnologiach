@@ -960,7 +960,7 @@ def dolacz_baze(zf):
 
 def instrukcja_odtworzenia(nazwa, conn=None):
     png1, png2, _png3 = nazwy_png(conn)
-    return f"""LAB01 - Witryna i nawigacja (Flask)
+    return rf"""LAB01 - Witryna i nawigacja (Flask)
 Kopia: {nazwa}
 
 Odtworzenie witryny - Windows (PowerShell):
@@ -982,7 +982,8 @@ Odtworzenie witryny - Linux / macOS:
 Baza instance/lab01.sqlite3 tworzy sie i wypelnia automatycznie przy pierwszym
 uruchomieniu. W Windows pliki wykonywalne srodowiska sa w .venv\Scripts\,
 a nie w .venv/bin/ - to najczestsza przyczyna komunikatu "nie rozpoznano
-polecenia".
+polecenia". Gdy samo "python" otwiera sklep Microsoft Store, utworz
+srodowisko przez launcher: py -3 -m venv .venv
 
 Konta cwiczeniowe (zapisane we wlasnej notatce, nie uzywac gdzie indziej):
   Administrator: {config.ADMIN_USER} / {config.ADMIN_PASSWORD}
