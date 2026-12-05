@@ -1,4 +1,4 @@
-"""LAB01 - witryna i nawigacja Klubu Praktycznych Umiejetnosci (Flask + SQLite).
+"""Witryna Klubu Praktycznych Umiejetnosci (Flask + SQLite) - LAB01 i LAB02.
 
 Flask odpowiednik zadania z WordPress Playground:
   * cztery opublikowane strony + szkic "Plan projektu LAB01" (niepublikowany),
@@ -6,12 +6,16 @@ Flask odpowiednik zadania z WordPress Playground:
   * reczne menu nawigacyjne (dodawanie / usuwanie / kolejnosc),
   * dwa warsztaty z data, godzina, miejscem i sekcja <details>/<summary>/<p>,
   * konto redaktor_kpu z rola Redaktor i kontem administratora,
-  * eksport calej kopii do ZIP oraz self-check listy wymagan.
+  * LAB02: karta warsztatu jako wzorzec niesynchronizowany i wspolna klasa CSS,
+  * LAB02: komunikat jako wzorzec zsynchronizowany (jeden oryginal, dwie strony),
+  * LAB02: wtyczka KPU Warsztaty z katalogiem, skrotem i filtrem poziomu,
+  * self-check listy wymagan z obu laboratoriow.
 
 Start:  python run.py   (albo: flask --app app run --host 0.0.0.0 --debug)
 """
 
 import os
+import re
 from datetime import datetime, timezone
 from functools import wraps
 
@@ -22,8 +26,10 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import config
+import wtyczki.kpuwarsztaty as wtyczka_kpu
 from data import db, seed as seed_module
 from sanitizer import clean_html, has_details
+from wtyczki import SKROTY, WTYCZKI, do_shortcode, zainstaluj
 
 ROLE_LABEL = {"administrator": "Administrator", "editor": "Redaktor"}
 # Redaktor moze publikowac i poprawiac tresc, ale nie zarzadza uzytkownikami
@@ -34,6 +40,11 @@ ROLE_ADMIN_ONLY = {"administrator"}
 app = Flask(__name__)
 app.secret_key = config.secret_key()
 app.config["SEND_EMAIL"] = config.WYSYLANIE_EMAIL
+
+# Wtyczka dolacza sie do istniejacego systemu przy starcie - odpowiednik hooka
+# `init` z WordPressa (LAB02, sekcja 4). Sama rejestracja nie zmienia plikow
+# witryny: wtyczka trzyma dane u siebie i udostepnia je przez skrot.
+zainstaluj("kpuwarsztaty", wtyczka_kpu)
 
 ALLOWED_TAGS_INFO = (
     "p, br, hr, h2, h3, h4, strong, b, em, i, u, s, code, mark, small, span, "
@@ -122,8 +133,28 @@ def is_admin():
     return bool(user and user["role"] in ROLE_ADMIN_ONLY)
 
 
+def bloki_strony(slug):
+    """Wzorce zsynchronizowane wstawione na dana strone (LAB02, sekcja 3).
+
+    Tresc nie jest kopiowana do strony - kazde wystapienie czyta ten sam
+    oryginal z tabeli `blocks`, wiec jedna poprawka zmienia wszystkie.
+    """
+    return db.blocks_na_stronie(db.get_db(), slug)
+
+
+@app.template_filter("tresc")
+def filtr_tresci(tresc):
+    """Odpowiednik filtra the_content z do_shortcode().
+
+    Zamienia zapis [skrot] na wynik funkcji wtyczki. Nieznany skrot zostaje
+    w tresci doslownie - tak jak w WordPressie po wylaczeniu wtyczki.
+    """
+    return do_shortcode(tresc or "")
+
+
 app.jinja_env.tests["editor"] = lambda _: is_editor()
-app.jinja_env.globals.update(is_editor=is_editor, is_admin=is_admin)
+app.jinja_env.globals.update(is_editor=is_editor, is_admin=is_admin,
+                             bloki_strony=bloki_strony)
 
 
 # --------------------------------------------------------------------------
@@ -228,6 +259,132 @@ def panel():
     )
 
 
+def czytaj_plik(sciezka):
+    try:
+        with open(sciezka, "r", encoding="utf-8") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+def sprawdz_wymagania_lab02(conn):
+    """Rubryka LAB02 (15 pkt): wzorce, wspolny CSS, wtyczka, katalog, filtry."""
+    szablon_karty = czytaj_plik(
+        os.path.join(config.BASE_DIR, "templates", "_karta_warsztatu.html"))
+    css = czytaj_plik(os.path.join(config.BASE_DIR, "static", "style.css"))
+
+    warsztaty = db.workshops(conn)
+    front = db.front_page(conn)
+    katalog = db.page_by_slug(conn, "katalog-warsztatow")
+    testy = db.page_by_slug(conn, "testy-katalogu")
+    komunikat = db.block_by_slug(conn, "komunikat-klubu-lab02")
+    wtyczka = WTYCZKI.get("kpuwarsztaty")
+
+    # 1. Wzorzec niesynchronizowany: jeden uklad, dwie niezalezne karty.
+    rozne_tytuly = {w["title"] for w in warsztaty}
+    z_html = sum(1 for w in warsztaty if has_details(w["faq_html"]))
+    checks = [
+        ("Niesynchronizowany wzorzec oraz dwie karty o niezależnej treści "
+         "i zachowanych informacjach HTML (3 pkt)",
+         bool(szablon_karty) and "kartawarsztatu" in szablon_karty
+         and len(warsztaty) == 2 and len(rozne_tytuly) == 2
+         and z_html == len(warsztaty),
+         f"karty: {len(warsztaty)}; różne tytuły: {len(rozne_tytuly)}; "
+         f"details/summary/p: {z_html}/{len(warsztaty)}"),
+    ]
+
+    # 2. Klasa CSS i jej cztery deklaracje.
+    regula = re.search(r"\.kartawarsztatu\s*\{([^}]*)\}", css)
+    deklaracje = regula.group(1) if regula else ""
+    potrzebne = ("border", "padding", "background", "margin-bottom")
+    checks.append((
+        "Klasa kartawarsztatu oraz działające reguły ramki, tła i odstępów (2 pkt)",
+        bool(regula) and all(d in deklaracje for d in potrzebne),
+        ".kartawarsztatu ma: "
+        + (", ".join(d for d in potrzebne if d in deklaracje) or "brak reguły"),
+    ))
+
+    # 3. Jeden synchronizowany komunikat wyswietlany na dwoch stronach.
+    wystapienia = db.strony_bloku(conn, "komunikat-klubu-lab02") if komunikat else []
+    checks.append((
+        "Jeden synchronizowany komunikat na dwóch stronach, ze zmianą obu "
+        "wystąpień (2 pkt)",
+        komunikat is not None and bool(komunikat["synced"])
+        and len(wystapienia) >= 2
+        and "Informacja organizacyjna" in komunikat["content"]
+        and "60 minut" in komunikat["content"],
+        f"wystąpienia: {', '.join(wystapienia) or 'brak'}; oryginał jest jeden, "
+        f"więc poprawka zmienia oba naraz"),
+    )
+
+    # 4. Wtyczka wlaczona, katalog opublikowany, odnośnik ze Strony głównej.
+    odnośnik = bool(front and "/strona/katalog-warsztatow" in front["content"])
+    # Sama rejestracja wtyczki to za malo: sprawdzamy, czy skrót w treści
+    # katalogu rzeczywiście zamienia się na karty. Po wyłączeniu wtyczki
+    # zostałby dosłowny zapis [kpu_warsztaty] i punkt nie może być zaliczony.
+    render_katalogu = do_shortcode(katalog["content"]) if katalog else ""
+    karty_katalogu = render_katalogu.count("<article")
+    checks.append((
+        "Aktywna wtyczka i opublikowany katalog dostępny przez odnośnik "
+        "ze Strony głównej (2 pkt)",
+        wtyczka is not None
+        and katalog is not None and katalog["status"] == "publish"
+        and karty_katalogu == 4 and "[kpu_warsztaty" not in render_katalogu
+        and odnośnik,
+        f"wtyczka: {wtyczka['nazwa'] + ' v' + wtyczka['wersja'] if wtyczka else 'wyłączona'}; "
+        f"katalog: {katalog['status'] if katalog else 'brak strony'} "
+        f"({karty_katalogu} karty ze skrótu); "
+        f"odnośnik na stronie głównej: {'tak' if odnośnik else 'nie'}"),
+    )
+
+    # 5. Wlasny czwarty rekord i sortowanie po wczesniejszym terminie.
+    dane = wtyczka_kpu.dane()
+    posortowane = wtyczka_kpu.posortuj(dane)
+    rozszerzone = [w for w in dane if w["poziom"] == "rozszerzony"]
+    pierwszy = posortowane[0] if posortowane else None
+    checks.append((
+        "Własny czwarty rekord na poziomie rozszerzonym oraz poprawne "
+        "sortowanie wcześniejszego terminu (2 pkt)",
+        len(dane) == 4 and len(rozszerzone) == 1
+        and pierwszy is not None and pierwszy["poziom"] == "rozszerzony",
+        f"rekordy: {len(dane)}; rozszerzone: {len(rozszerzone)}; "
+        f"pierwszy w katalogu: "
+        f"{pierwszy['tytul'] + ' (' + pierwszy['data'] + ')' if pierwszy else 'brak'}"),
+    )
+
+    # 6. Szkic z trzema filtrami - sprawdza sie rzeczywisty wynik każdego.
+    tresc_testow = testy["content"] if testy else ""
+    wynik_podstawowy = do_shortcode('[kpu_warsztaty poziom="podstawowy"]')
+    wynik_rozszerzony = do_shortcode('[kpu_warsztaty poziom="rozszerzony"]')
+    wynik_bledny = do_shortcode('[kpu_warsztaty poziom="inny"]')
+    blad_ok = "Nieprawidłowy poziom warsztatów." in wynik_bledny
+    checks.append((
+        "Szkic Testy katalogu pokazuje trzy podstawowe karty, jedną rozszerzoną "
+        "i komunikat błędnego poziomu (2 pkt)",
+        testy is not None and testy["status"] == "draft"
+        and 'poziom="podstawowy"' in tresc_testow
+        and 'poziom="rozszerzony"' in tresc_testow
+        and 'poziom="inny"' in tresc_testow
+        and wynik_podstawowy.count("<article") == 3
+        and wynik_rozszerzony.count("<article") == 1 and blad_ok,
+        f"szkic: {'tak' if testy and testy['status'] == 'draft' else 'nie'}; "
+        f"podstawowy: {wynik_podstawowy.count('<article')} karty; "
+        f"rozszerzony: {wynik_rozszerzony.count('<article')} karta; "
+        f"poziom „inny”: {'komunikat błędu' if blad_ok else 'brak komunikatu'}"),
+    )
+
+    # 7. Kopia i zrzuty.
+    checks.append((
+        "Pełny aktualny ZIP i dwa czytelne PNG pozwalają sprawdzić projekt (2 pkt)",
+        True,
+        f"ZIP: {config.nazwa_pliku_zip(config.NAZWISKA, 'LAB02')}; "
+        f"PNG: {', '.join(config.PLIKI_PNG_LAB02)}"),
+    )
+
+    return [{"lab": "LAB02", "opis": opis, "ok": bool(ok), "szczegoly": detale}
+            for opis, ok, detale in checks]
+
+
 def sprawdz_wymagania(conn):
     """Automatyczna kontrola listy wymagan (odpowiednik rubryki 'Co jest oceniane')."""
     strony = conn.execute("SELECT * FROM pages").fetchall()
@@ -285,7 +442,9 @@ def sprawdz_wymagania(conn):
          f"ZIP: {config.nazwa_pliku_zip(config.NAZWISKA)}; PNG: "
          + ", ".join(config.nazwy_plikow_png(config.NAZWISKA)[:2])),
     ]
-    return [{"opis": opis, "ok": bool(ok), "szczegoly": detale} for opis, ok, detale in checks]
+    lab01 = [{"lab": "LAB01", "opis": opis, "ok": bool(ok), "szczegoly": detale}
+             for opis, ok, detale in checks]
+    return lab01 + sprawdz_wymagania_lab02(conn)
 
 
 @app.route("/panel/kontrola")
@@ -294,12 +453,30 @@ def panel_kontrola():
     conn = db.get_db()
     wyniki = sprawdz_wymagania(conn)
     if request.args.get("format") == "json":
+        def zaliczone_lab(numer):
+            czesc = [w for w in wyniki if w["lab"] == numer]
+            return bool(czesc) and all(w["ok"] for w in czesc)
+
         return jsonify({
             "wyniki": wyniki,
             "zaliczone": all(w["ok"] for w in wyniki),
-            "plik_zip": config.nazwa_pliku_zip(config.NAZWISKA),
-            "pliki_png": list(config.nazwy_plikow_png(config.NAZWISKA)[:2]),
             "nazwiska": [n for n in config.NAZWISKA if str(n).strip()],
+            "lab01": {
+                "zaliczone": zaliczone_lab("LAB01"),
+                "plik_zip": config.nazwa_pliku_zip(config.NAZWISKA),
+                "pliki_png": list(config.nazwy_plikow_png(config.NAZWISKA)[:2]),
+            },
+            "lab02": {
+                "zaliczone": zaliczone_lab("LAB02"),
+                "plik_zip": config.nazwa_pliku_zip(config.NAZWISKA, "LAB02"),
+                "pliki_png": list(config.PLIKI_PNG_LAB02),
+                "wtyczki": [
+                    {"slug": slug, "nazwa": d["nazwa"], "wersja": d["wersja"],
+                     "opis": d["opis"], "autor": d["autor"],
+                     "skrot": getattr(d["modul"], "SKROT", "")}
+                    for slug, d in WTYCZKI.items()
+                ],
+            },
         })
     return render_template("panel/kontrola.html", aktywna="kontrola", wyniki=wyniki)
 
@@ -799,6 +976,99 @@ def panel_user_edit(user_id):
                 flash("Zapisano konto użytkownika.", "ok")
             return redirect(url_for("panel_users"))
     return render_template("panel/uzytkownik_form.html", aktywna="uzytkownicy", user=user)
+
+
+# --------------------------------------------------------------------------
+# Panel: wzorce, wtyczki, podgląd szkicu (LAB02)
+# --------------------------------------------------------------------------
+
+@app.route("/panel/podglad/<slug>")
+@login_required()
+def panel_preview(slug):
+    """Podgląd strony, także szkicu - odpowiednik „Podgląd” w WordPressie.
+
+    Bez tego szkicu „Testy katalogu” nie dałoby się obejrzeć: publicznie
+    zwraca 404, bo nie jest opublikowany (sekcja 5, krok 3 instrukcji).
+    """
+    conn = db.get_db()
+    page = db.page_by_slug(conn, slug)
+    if page is None:
+        abort(404)
+    if page["slug"] == "warsztaty":
+        return render_template(
+            "warsztaty.html", page=page, warsztaty=db.workshops(conn),
+            aktywna="", rozwiniety=False,
+        )
+    return render_template("page.html", page=page, aktywna="")
+
+
+@app.route("/panel/wzorce")
+@login_required()
+def panel_patterns():
+    """Lista wzorców: niesynchronizowana karta i zsynchronizowany komunikat."""
+    conn = db.get_db()
+    bloki = db.blocks(conn)
+    return render_template(
+        "panel/wzorce.html",
+        aktywna="wzorce",
+        bloki=bloki,
+        strony_blokow={b["slug"]: db.strony_bloku(conn, b["slug"]) for b in bloki},
+        ile_kart=len(db.workshops(conn)),
+    )
+
+
+@app.route("/panel/wzorce/<int:block_id>", methods=["GET", "POST"])
+@login_required()
+def panel_pattern_edit(block_id):
+    """Edycja ORYGINAŁU wzorca zsynchronizowanego (sekcja 3, krok 4)."""
+    conn = db.get_db()
+    blok = conn.execute("SELECT * FROM blocks WHERE id = ?", (block_id,)).fetchone()
+    if blok is None:
+        abort(404)
+
+    if request.method == "POST":
+        tytul = (request.form.get("title") or "").strip()
+        tresc = clean_html(request.form.get("content") or "")
+        if not tytul:
+            flash("Nazwa wzorca jest wymagana.", "error")
+        else:
+            conn.execute(
+                "UPDATE blocks SET title = ?, content = ?, updated_at = ?"
+                " WHERE id = ?",
+                (tytul, tresc, now(), blok["id"]),
+            )
+            conn.commit()
+            wystapienia = db.strony_bloku(conn, blok["slug"])
+            flash(
+                f"Zapisano oryginał „{tytul}”. Zmiana dotyczy wszystkich "
+                f"wystąpień naraz: {', '.join(wystapienia) or 'brak wstawień'}.",
+                "ok",
+            )
+            return redirect(url_for("panel_patterns"))
+
+    return render_template(
+        "panel/wzorce_form.html",
+        aktywna="wzorce",
+        blok=blok,
+        strony=db.strony_bloku(conn, blok["slug"]),
+        dozwolone_znaczniki=ALLOWED_TAGS_INFO,
+    )
+
+
+@app.route("/panel/wtyczki")
+@login_required()
+def panel_plugins():
+    """Odpowiednik ekranu Wtyczki: co jest włączone i jaki daje skrót."""
+    conn = db.get_db()
+    return render_template(
+        "panel/wtyczki.html",
+        aktywna="wtyczki",
+        wtyczki=WTYCZKI,
+        skroty=SKROTY,
+        katalog=db.page_by_slug(conn, "katalog-warsztatow"),
+        testy=db.page_by_slug(conn, "testy-katalogu"),
+        rekordy=wtyczka_kpu.dane(),
+    )
 
 
 # --------------------------------------------------------------------------

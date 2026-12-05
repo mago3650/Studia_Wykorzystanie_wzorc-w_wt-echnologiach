@@ -1,0 +1,85 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>Wtyczki</h2>
+  <p class="podpowiedz">Wtyczka dołącza funkcję do istniejącego systemu, nie zmieniając
+    jego plików. Dane trzyma u siebie, a wygląd karty buduje osobno – to rozdział
+    danych od prezentacji. Zapis <code>[skrot]</code> w treści strony wskazuje miejsce,
+    w którym pojawi się wynik funkcji.</p>
+  <table class="lista">
+    <thead>
+      <tr><th>Wtyczka</th><th>Opis</th><th>Wersja</th><th>Stan</th><th>Skrót</th></tr>
+    </thead>
+    <tbody>
+      {% for slug, w in wtyczki.items() %}
+      <tr>
+        <td><strong>{{ w['nazwa'] }}</strong><br><span class="podpowiedz">{{ w['autor'] }}</span></td>
+        <td class="podpowiedz">{{ w['opis'] }}</td>
+        <td><code>{{ w['wersja'] }}</code></td>
+        <td><span class="tag publikacja">Aktywna</span></td>
+        <td><code>[{{ w['skrot'] }}]</code></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="podpowiedz">Brak włączonych wtyczek.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Zapisy skrótu i ich wyniki</h3>
+  <table class="lista">
+    <thead>
+      <tr><th>Zapis w bloku Shortcode</th><th>Oczekiwany wynik</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>[kpu_warsztaty]</code></td><td>wszystkie karty, po terminie</td></tr>
+      <tr><td><code>[kpu_warsztaty poziom="podstawowy"]</code></td><td>trzy podstawowe karty</td></tr>
+      <tr><td><code>[kpu_warsztaty poziom="rozszerzony"]</code></td><td>jedna własna karta</td></tr>
+      <tr><td><code>[kpu_warsztaty poziom="inny"]</code></td>
+        <td>komunikat <em>Nieprawidłowy poziom warsztatów.</em></td></tr>
+    </tbody>
+  </table>
+  <p class="podpowiedz">Nazwa atrybutu to <code>poziom</code>, a wartość jest w prostych
+    cudzysłowach. To <strong>blok Shortcode</strong>, nie blok „Własny HTML”. Program
+    sortuje rekordy według daty i godziny, a filtr wybiera poziom.</p>
+  <div class="rzad">
+    {% if katalog %}
+      <a class="przycisk mini szary" href="/strona/{{ katalog['slug'] }}">Zobacz katalog</a>
+    {% endif %}
+    {% if testy %}
+      <a class="przycisk mini szary"
+         href="{{ url_for('panel_preview', slug=testy['slug']) }}">Podgląd szkicu Testy katalogu</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h3>Rekordy wtyczki (dane pokazowe)</h3>
+  <p class="podpowiedz">Rekord przypomina jeden wiersz formularza. Dopisanie wiersza
+    wystarcza do utworzenia kolejnej karty. Te dane są osobne od ręcznych kart na
+    stronie Warsztaty – ich zmiana nie przenosi się tam automatycznie.</p>
+  <table class="lista">
+    <thead>
+      <tr><th>#</th><th>Tytuł</th><th>Data</th><th>Godzina</th><th>Miejsce</th><th>Poziom</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rekordy %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{{ r['tytul'] }}</td>
+        <td><code>{{ r['data'] }}</code></td>
+        <td><code>{{ r['godzina'] }}</code></td>
+        <td>{{ r['miejsce'] }}</td>
+        <td><span class="tag">{{ r['poziom'] }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="podpowiedz">Rekordy edytuje się w pliku <code>wtyczki/kpuwarsztaty.py</code>
+    w funkcji <code>dane()</code>, pod komentarzem
+    <em>„Dopisz następny warsztat poniżej tego komentarza”</em>. Data ma format
+    rok-miesiąc-dzień, a godzina zawsze dwie cyfry przed dwukropkiem, np.
+    <code>09:00</code>. Własny tekst z apostrofem wymaga jego powtórzenia.</p>
+</div>
+{% endblock %}

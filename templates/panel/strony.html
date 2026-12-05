@@ -33,6 +33,9 @@
           <div class="rzad">
             {% if strona['status'] == 'publish' %}
               <a class="przycisk mini szary" href="{{ url_strony }}">Zobacz</a>
+            {% else %}
+              <a class="przycisk mini szary"
+                 href="{{ url_for('panel_preview', slug=strona['slug']) }}">Podgląd</a>
             {% endif %}
             <a class="przycisk mini" href="{{ url_for('panel_page_edit', page_id=strona['id']) }}">Edytuj</a>
             {% if not strona['is_front'] %}

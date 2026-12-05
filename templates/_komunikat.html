@@ -1,0 +1,12 @@
+{#
+  Wystąpienie wzorca ZSYNCHRONIZOWANEGO (LAB02, sekcja 3).
+
+  Treść nie jest kopiowana – pochodzi z jednego oryginału w tabeli `blocks`,
+  a ten szablon tylko go wyświetla. Dlatego poprawka oryginału (Panel →
+  Wzorce → Edytuj oryginał) aktualizuje każde wystąpienie na każdej stronie
+  naraz, tak jak jedna tablica godzin otwarcia pokazana na kilku ekranach.
+#}
+<div class="komunikat" data-wzorzec="{{ blok['slug'] }}"
+     data-zsynchronizowany="{{ 'tak' if blok['synced'] else 'nie' }}">
+  {{ blok['content'] | tresc | safe }}
+</div>

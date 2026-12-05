@@ -73,6 +73,16 @@ class BazaTestu(unittest.TestCase):
         """
         return re.sub(r"\s+", " ", tekst or "")
 
+    @staticmethod
+    def ile_kart(html):
+        """Liczba kart warsztatow na stronie.
+
+        Liczenie <h2> przestalo byc miarodajne od LAB02: wzorzec
+        zsynchronizowany doklada wlasny naglowek „Informacja organizacyjna”,
+        ktory jest poza kartami, wiec zliczalby sie razem z nimi.
+        """
+        return (html or "").count('data-wzorzec="karta-warsztatu-lab02"')
+
     def kontrola(self):
         return self.client.get("/panel/kontrola?format=json").get_json()
 
@@ -135,7 +145,7 @@ class TestWitrynaPubliczna(BazaTestu):
     def test_dwa_warsztaty_z_danymi_i_details(self):
         """Instrukcja 4.3: dwa opisy z kompletem danych i rozwijane odpowiedzi."""
         html = self.client.get("/warsztaty").get_data(as_text=True)
-        self.assertEqual(html.count("<h2>"), 2, "oczekiwano dwoch warsztatow (H2)")
+        self.assertEqual(self.ile_kart(html), 2, "oczekiwano dwoch kart warsztatow")
         self.assertEqual(html.count("<details>"), 2)
         self.assertEqual(html.count("<summary>"), 2)
         for slowo in ("Termin:", "Miejsce:", "Opis:"):
@@ -215,7 +225,11 @@ class TestRubrykaOceniania(BazaTestu):
     def test_wszystkie_kryteria_zaliczone(self):
         d = self.kontrola()
         self.assertTrue(d["zaliczone"], [w["opis"] for w in d["wyniki"] if not w["ok"]])
-        self.assertEqual(len(d["wyniki"]), 10)
+        self.assertEqual(len(d["wyniki"]), 17)
+        self.assertEqual(len([w for w in d["wyniki"] if w["lab"] == "LAB01"]), 10)
+        self.assertEqual(len([w for w in d["wyniki"] if w["lab"] == "LAB02"]), 7)
+        self.assertTrue(d["lab01"]["zaliczone"], "rubryka LAB01 nie w pełni zaliczona")
+        self.assertTrue(d["lab02"]["zaliczone"], "rubryka LAB02 nie w pełni zaliczona")
 
     def test_zepsuty_adres_menu_odrazu_widoczny(self):
         """Kontrola ma przestac zaliczac punkt, gdy adres prowadzi donikad."""
@@ -377,7 +391,7 @@ class TestWarsztaty(BazaTestu):
     def test_dodanie_warsztatu(self):
         self.client.post("/panel/warsztaty/dodaj", data=self.formularz())
         html = self.client.get("/warsztaty").get_data(as_text=True)
-        self.assertEqual(html.count("<h2>"), 3)
+        self.assertEqual(self.ile_kart(html), 3)
         self.assertIn("Tabelka przegladu", html)
 
     def test_brak_danych_odrzucony(self):
@@ -389,7 +403,8 @@ class TestWarsztaty(BazaTestu):
         self.assertIn("Uzupełnij", txt)
         for slowo in ("data", "godzina", "miejsce"):
             self.assertIn(slowo, txt)
-        self.assertEqual(self.client.get("/warsztaty").get_data(as_text=True).count("<h2>"), 2)
+        self.assertEqual(
+            self.ile_kart(self.client.get("/warsztaty").get_data(as_text=True)), 2)
 
     def test_blok_html_bez_details_odrzucony(self):
         r = self.client.post("/panel/warsztaty/dodaj",
@@ -418,7 +433,8 @@ class TestWarsztaty(BazaTestu):
         finally:
             conn.close()
         self.client.post(f"/panel/warsztaty/{ids[-1]}/usun")
-        self.assertEqual(self.client.get("/warsztaty").get_data(as_text=True).count("<h2>"), 2)
+        self.assertEqual(
+            self.ile_kart(self.client.get("/warsztaty").get_data(as_text=True)), 2)
 
 
 class TestMenu(BazaTestu):
@@ -619,7 +635,9 @@ class TestCzystoscKompilacji(unittest.TestCase):
     """
 
     PLIKI = ("app.py", "config.py", "run.py", "sanitizer.py",
-             "data/db.py", "data/seed.py", "tests/test_lab01.py")
+             "data/db.py", "data/seed.py",
+             "wtyczki/__init__.py", "wtyczki/kpuwarsztaty.py",
+             "tests/test_lab01.py", "tests/test_lab02.py")
 
     def test_brak_ostrzezen_skladniowych(self):
         """Kompilacja z `-W error` w osobnym procesie.

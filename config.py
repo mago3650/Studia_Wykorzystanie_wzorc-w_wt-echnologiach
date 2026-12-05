@@ -51,10 +51,10 @@ EDITOR_PASSWORD = "Kpu#Redaktor2026!"
 WYSYLANIE_EMAIL = False
 
 
-def nazwa_pliku_zip(nazwiska=NAZWISKA):
+def nazwa_pliku_zip(nazwiska=NAZWISKA, laboratorium="LAB01"):
     """LAB01_Nazwisko.zip albo LAB01_Nazwisko1-Nazwisko2.zip w parze."""
     czlon = "-".join(n for n in nazwiska if n) or "Nazwisko"
-    return f"LAB01_{czlon}.zip"
+    return f"{laboratorium}_{czlon}.zip"
 
 
 def nazwy_plikow_png(nazwiska=NAZWISKA):
@@ -64,6 +64,11 @@ def nazwy_plikow_png(nazwiska=NAZWISKA):
         f"LAB01_{czlon}_02.png",
         f"LAB01_{czlon}_03.png",
     )
+
+
+# LAB02, sekcja 6 instrukcji: ZIP nosi nazwisko, ale oba zrzuty mają nazwy
+# stałe (01_wzorce.png i 02_katalog.png) i nie zawierają nazwiska.
+PLIKI_PNG_LAB02 = ("01_wzorce.png", "02_katalog.png")
 
 
 def secret_key():

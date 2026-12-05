@@ -1,11 +1,18 @@
 {% extends "panel/base_panel.html" %}
 {% block panel %}
+{% for lab, tytul in (('LAB01', 'Kontrola wymagań LAB01 (15 punktów)'),
+                      ('LAB02', 'Kontrola wymagań LAB02 (15 punktów)')) %}
+{% set pozycje = wyniki | selectattr('lab', 'equalto', lab) | list %}
 <div class="card">
-  <h2>Kontrola wymagań LAB01 (15 punktów)</h2>
+  <h2>{{ tytul }}</h2>
+  {% if loop.first %}
   <p class="podpowiedz">Automatyczne sprawdzenie rubryki „Co jest oceniane”.
     <a href="{{ url_for('panel_kontrola', format='json') }}">Wersja JSON</a>.</p>
+  {% endif %}
+  <p class="podpowiedz">Zaliczone:
+    <strong>{{ pozycje | selectattr('ok') | list | length }} / {{ pozycje | length }}</strong></p>
   <ul class="kontrola">
-    {% for w in wyniki %}
+    {% for w in pozycje %}
     <li class="{{ 'ok' if w['ok'] else 'blad' }}">
       <span class="znak">{{ '✔' if w['ok'] else '✘' }}</span>
       <span>{{ w['opis'] }}<br><span class="szczegoly">{{ w['szczegoly'] }}</span></span>
@@ -13,4 +20,5 @@
     {% endfor %}
   </ul>
 </div>
+{% endfor %}
 {% endblock %}
