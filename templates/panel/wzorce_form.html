@@ -1,0 +1,42 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>Edytuj oryginał wzorca</h2>
+  <p class="podpowiedz">To jest <strong>oryginał</strong>, nie kopia. Wzorzec jest
+    zsynchronizowany, więc zapis zmienia treść we wszystkich wystąpieniach naraz.</p>
+
+  {% if strony %}
+  <p class="podpowiedz">Wstawiony na:
+    {% for slug in strony %}<code>{{ slug }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+  </p>
+  {% else %}
+  <p class="podpowiedz">Nie jest wstawiony na żadnej stronie.</p>
+  {% endif %}
+
+  <form method="post">
+    <label for="title">Nazwa wzorca</label>
+    <input type="text" id="title" name="title" value="{{ blok['title'] }}" required>
+
+    <label for="content">Treść oryginału</label>
+    <textarea id="content" name="content" class="code"
+      placeholder='&lt;h2&gt;Informacja organizacyjna&lt;/h2&gt;&#10;&lt;p&gt;Poziom każdego warsztatu podano w jego opisie.&lt;/p&gt;'>{{ blok['content'] }}</textarea>
+    <p class="podpowiedz">Znaczniki spoza listy są usuwane przy zapisie:
+      {{ dozwolone_znaczniki }}.</p>
+
+    <div class="rzad" style="margin-top:18px">
+      <button type="submit">Zapisz oryginał</button>
+      <a class="przycisk szary" href="{{ url_for('panel_patterns') }}">Anuluj</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Sprawdzenie synchronizacji</h3>
+  <p class="podpowiedz">Po zapisaniu otwórz obie strony i porównaj treść – ma być
+    identyczna bez ponownego wklejania:</p>
+  <ul>
+    <li><a href="/">Strona główna</a> – komunikat na końcu treści,</li>
+    <li><a href="/warsztaty">Warsztaty</a> – komunikat po ostatniej karcie, poza kartami.</li>
+  </ul>
+</div>
+{% endblock %}

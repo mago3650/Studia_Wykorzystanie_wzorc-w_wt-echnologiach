@@ -3,6 +3,12 @@
 {% block content %}
 <article>
   <h1>{{ page['title'] }}</h1>
-  {{ page['content'] | safe }}
+  {{ page['content'] | tresc | safe }}
+
+  {# Wzorce zsynchronizowane wstawione na tę stronę. Na Stronie głównej
+     komunikat wypada na końcu treści – tak jak w sekcji 3 instrukcji LAB02. #}
+  {% for blok in bloki_strony(page['slug']) %}
+  {% include "_komunikat.html" %}
+  {% endfor %}
 </article>
 {% endblock %}

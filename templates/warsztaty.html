@@ -4,20 +4,19 @@
 {% block content %}
 <article>
   <h1>{{ page['title'] }}</h1>
-  {{ page['content'] | safe }}
+  {{ page['content'] | tresc | safe }}
 
+  {# Dwie karty z tego samego wzorca, każda z własną treścią. #}
   {% for warsztat in warsztaty %}
-  <section class="warsztat">
-    <h2>{{ warsztat['title'] }}</h2>
-    <ul class="dane">
-      <li><span class="etykieta">Termin:</span> {{ warsztat['date_text'] }}, {{ warsztat['time_text'] }}.</li>
-      <li><span class="etykieta">Miejsce:</span> {{ warsztat['place'] }}.</li>
-    </ul>
-    <p>Opis: {{ warsztat['description'] }}</p>
-    <div class="faq">{{ warsztat['faq_html'] | safe }}</div>
-  </section>
+  {% include "_karta_warsztatu.html" %}
   {% else %}
   <p class="tag">Brak warsztatów – dodaj je w panelu: Warsztaty → Dodaj warsztat.</p>
+  {% endfor %}
+
+  {# Wzorzec zsynchronizowany „Komunikat klubu LAB02”: po ostatniej karcie
+     i poza kartami. Ten sam oryginał jest wstawiony na Stronie głównej. #}
+  {% for blok in bloki_strony(page['slug']) %}
+  {% include "_komunikat.html" %}
   {% endfor %}
 </article>
 {% endblock %}
@@ -25,7 +24,7 @@
 {% block skrypty %}
 {% if rozwiniety %}
 <script>
-  /* Widok do zrzutu ekranu LAB01_..._02.png: wszystkie odpowiedzi rozwinięte. */
+  /* Widok do zrzutu ekranu: wszystkie odpowiedzi rozwinięte. */
   document.querySelectorAll('details').forEach(function (el) { el.open = true; });
 </script>
 {% endif %}

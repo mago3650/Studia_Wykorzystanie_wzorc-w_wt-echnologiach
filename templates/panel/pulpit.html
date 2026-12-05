@@ -13,6 +13,7 @@
     <a class="przycisk" href="{{ url_for('front_page') }}">Zobacz stronę główną</a>
     <a class="przycisk szary" href="{{ url_for('warsztaty') }}">Zobacz warsztaty</a>
     <a class="przycisk szary" href="{{ url_for('warsztaty', rozwiniety=1) }}">Warsztaty z rozwiniętymi odpowiedziami</a>
+    <a class="przycisk szary" href="/strona/katalog-warsztatow">Katalog warsztatów (wtyczka)</a>
   </div>
 </div>
 
@@ -29,7 +30,7 @@
     {% for w in wyniki %}
     <li class="{{ 'ok' if w['ok'] else 'blad' }}">
       <span class="znak">{{ '✔' if w['ok'] else '✘' }}</span>
-      <span>{{ w['opis'] }}<br><span class="szczegoly">{{ w['szczegoly'] }}</span></span>
+      <span><span class="tag">{{ w['lab'] }}</span> {{ w['opis'] }}<br><span class="szczegoly">{{ w['szczegoly'] }}</span></span>
     </li>
     {% endfor %}
   </ul>
@@ -46,6 +47,26 @@
     <li>Warsztaty: dwa kompletne warsztaty, każdy z sekcją <code>details / summary / p</code>.</li>
     <li>Użytkownicy: konto {{ cfg.EDITOR_USER }} z rolą Redaktor, e-mail wyłączony.</li>
     <li>Zrzuty i kopia: dwa obrazy PNG oraz ZIP z projektem – pakowane ręcznie.</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>Kolejność pracy według instrukcji LAB02</h3>
+  <ol>
+    <li><a href="{{ url_for('panel_patterns') }}">Wzorce</a>: karta warsztatu jako wzorzec
+      <strong>niesynchronizowany</strong> – dwie karty o niezależnej treści.</li>
+    <li>Wspólny CSS: klasa <code>kartawarsztatu</code> – jedna reguła nadaje ramkę,
+      tło i odstępy wszystkim kartom naraz.</li>
+    <li>Komunikat klubu: wzorzec <strong>zsynchronizowany</strong> wstawiony na
+      Stronie głównej i na Warsztatach; poprawka oryginału zmienia oba.</li>
+    <li><a href="{{ url_for('panel_plugins') }}">Wtyczki</a>: KPU Warsztaty włączona,
+      strona „Katalog warsztatów” opublikowana z blokiem Shortcode.</li>
+    <li>Strona główna: odnośnik „Katalog warsztatów” pod istniejącym „Zobacz warsztaty”.</li>
+    <li>Własny rekord: czwarty warsztat na poziomie rozszerzonym i z wcześniejszym
+      terminem, więc wypada pierwszy; wersja wtyczki podniesiona do 1.1.0.</li>
+    <li>Szkic „Testy katalogu”: trzy filtry poziomu, w tym komunikat błędnego poziomu.</li>
+    <li>Zapis wyniku: <code>LAB02_{{ cfg.NAZWISKA | join('-') }}.zip</code> oraz
+      <code>01_wzorce.png</code> i <code>02_katalog.png</code>.</li>
   </ol>
 </div>
 {% endblock %}

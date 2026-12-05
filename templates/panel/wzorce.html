@@ -1,0 +1,68 @@
+{% extends "panel/base_panel.html" %}
+{% block panel %}
+<div class="card">
+  <h2>Wzorce</h2>
+  <p class="podpowiedz">Wzorzec bloków to gotowy układ treści do ponownego użycia –
+    jak formularz z polami do wypełnienia. <strong>Niesynchronizowany</strong> daje
+    niezależne kopie tego samego układu. <strong>Zsynchronizowany</strong> to jeden
+    oryginał wyświetlany w wielu miejscach, więc jego poprawka zmienia wszystkie
+    wystąpienia naraz.</p>
+</div>
+
+<div class="card">
+  <h3>Wzorce niesynchronizowane</h3>
+  <table class="lista">
+    <thead>
+      <tr><th>Nazwa</th><th>Układ</th><th>Wystąpienia</th><th>Treść</th><th></th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Karta warsztatu LAB02</strong></td>
+        <td><code>templates/_karta_warsztatu.html</code></td>
+        <td>{{ ile_kart }} karty na <code>/warsztaty</code></td>
+        <td class="podpowiedz">każda kopia własna – zmiana jednej nie zmienia drugiej</td>
+        <td><a class="przycisk mini szary" href="/warsztaty">Zobacz</a></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="podpowiedz">Wspólny jest tylko układ i klasa CSS <code>kartawarsztatu</code>:
+    jedna reguła nadaje ramkę, tło i odstępy każdej karcie naraz, bez ręcznego
+    formatowania każdej z osobna. Treść każdej karty jest osobna – edytuje się ją
+    w <a href="{{ url_for('panel_workshops') }}">Warsztaty</a>.</p>
+</div>
+
+<div class="card">
+  <h3>Wzorce zsynchronizowane</h3>
+  <table class="lista">
+    <thead>
+      <tr><th>Nazwa</th><th>Wystąpienia</th><th>Zmieniono</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for blok in bloki %}
+      <tr>
+        <td>
+          <strong>{{ blok['title'] }}</strong>
+          <span class="tag">{{ 'zsynchronizowany' if blok['synced'] else 'niesynchronizowany' }}</span>
+        </td>
+        <td>
+          {% for slug in strony_blokow[blok['slug']] %}
+            <code>{{ slug }}</code>{% if not loop.last %}, {% endif %}
+          {% else %}
+            <span class="podpowiedz">nigdzie nie wstawiony</span>
+          {% endfor %}
+        </td>
+        <td class="podpowiedz">{{ blok['updated_at'] }}</td>
+        <td>
+          <a class="przycisk mini" href="{{ url_for('panel_pattern_edit', block_id=blok['id']) }}">
+            Edytuj oryginał</a>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="podpowiedz">Brak wzorców zsynchronizowanych.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="podpowiedz">„Edytuj oryginał” zmienia wspólną treść, nie jej kopię –
+    dlatego po zapisaniu oba wystąpienia pokazują to samo.</p>
+</div>
+{% endblock %}

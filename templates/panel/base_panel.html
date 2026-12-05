@@ -9,6 +9,8 @@
     <a href="{{ url_for('panel_pages') }}" class="{{ 'aktywna' if aktywna == 'strony' }}">Strony</a>
     <a href="{{ url_for('panel_workshops') }}" class="{{ 'aktywna' if aktywna == 'warsztaty' }}">Warsztaty</a>
     <a href="{{ url_for('panel_menu') }}" class="{{ 'aktywna' if aktywna == 'nawigacja' }}">Nawigacja (menu)</a>
+    <a href="{{ url_for('panel_patterns') }}" class="{{ 'aktywna' if aktywna == 'wzorce' }}">Wzorce</a>
+    <a href="{{ url_for('panel_plugins') }}" class="{{ 'aktywna' if aktywna == 'wtyczki' }}">Wtyczki</a>
     {% if is_admin() %}
     <a href="{{ url_for('panel_general') }}" class="{{ 'aktywna' if aktywna == 'ustawienia' }}">Ustawienia</a>
     <a href="{{ url_for('panel_users') }}" class="{{ 'aktywna' if aktywna == 'uzytkownicy' }}">Użytkownicy</a>

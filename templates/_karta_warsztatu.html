@@ -1,0 +1,20 @@
+{#
+  Wzorzec bloków „Karta warsztatu LAB02” – NIESYNCHRONIZOWANY.
+
+  Każde {% include %} tworzy niezależną kopię tego samego układu i wypełnia ją
+  własnymi danymi, więc zmiana jednej karty nie zmienia drugiej – dokładnie tak
+  działa wzorzec z wyłączonym przełącznikiem „Zsynchronizowano”.
+
+  Klasa `kartawarsztatu` jest wspólna dla wszystkich kopii: jedna reguła CSS
+  nadaje ramkę, tło i odstępy każdej karcie naraz, bez ręcznego formatowania.
+#}
+<section class="warsztat kartawarsztatu" data-wzorzec="karta-warsztatu-lab02">
+  <h2>{{ warsztat['title'] }}</h2>
+  <ul class="dane">
+    <li><span class="etykieta">Termin:</span> {{ warsztat['date_text'] }}, {{ warsztat['time_text'] }}.</li>
+    <li><span class="etykieta">Miejsce:</span> {{ warsztat['place'] }}.</li>
+    <li><span class="etykieta">Poziom:</span> {{ warsztat['poziom'] }}.</li>
+  </ul>
+  <p>Opis: {{ warsztat['description'] }}</p>
+  <div class="faq">{{ warsztat['faq_html'] | safe }}</div>
+</section>

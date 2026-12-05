@@ -320,3 +320,25 @@ kbd {
   h1 { font-size: 31px; }
   header.site .wrap { gap: 8px; }
 }
+
+/* --- LAB02: wspólny CSS kart warsztatu ------------------------------------- */
+/* Odpowiednik „Wygląd → Edytor → Style → Dodatkowy CSS”. Jedna reguła nadaje
+   ramkę, tło i odstępy każdej karcie z tą klasą naraz – zarówno kartom ręcznym
+   na stronie Warsztaty, jak i kartom generowanym przez wtyczkę w katalogu.
+   Wcześniejsze własne reguły pozostają powyżej bez zmian. */
+.kartawarsztatu {
+  border: 2px solid #000000;
+  padding: 24px;
+  background: #f5f5f5;
+  margin-bottom: 24px;
+}
+
+/* Wzorzec zsynchronizowany – ten sam komunikat na kilku stronach. */
+.komunikat {
+  border-left: 4px solid var(--akcent);
+  background: var(--akcent-2);
+  padding: 4px 18px 1px;
+  margin: 0 0 24px;
+  border-radius: 0 8px 8px 0;
+}
+.komunikat h2 { margin-top: 18px; }
